@@ -602,3 +602,13 @@ body.guest .guest-bar { display: block; }
 .ses-rm-row { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .ses-rm-row s { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ses-rm-row .ses-restore { margin-left: auto; flex: none; }
+
+/* „Zakończ trening” → kafelek dnia: krótki „pop” z zielonym błyskiem i wskakujący ✓ */
+@keyframes calDonePop { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(95,211,138,.0); } 35% { transform: scale(1.14); box-shadow: 0 0 0 6px rgba(95,211,138,.35); } 100% { transform: scale(1); box-shadow: 0 0 0 14px rgba(95,211,138,0); } }
+@keyframes calDoneFill { from { background: transparent; } }
+@keyframes calCheckIn { 0% { transform: scale(0) rotate(-45deg); opacity: 0; } 60% { transform: scale(1.6) rotate(8deg); opacity: 1; } 100% { transform: scale(1) rotate(0); } }
+@keyframes calDetailIn { from { opacity: 0; transform: translateY(6px); } }
+.cal-d.just-done { animation: calDonePop .7s cubic-bezier(.2,.8,.3,1) .15s both, calDoneFill .5s ease-out .15s both; z-index: 1; }
+.cal-d.just-done .cal-mark { animation: calCheckIn .55s cubic-bezier(.2,.8,.3,1) .35s both; }
+.cal-detail.just-done .cal-ses.done { animation: calDetailIn .4s ease-out .3s both; }
+@media (prefers-reduced-motion: reduce) { .cal-d.just-done, .cal-d.just-done .cal-mark, .cal-detail.just-done .cal-ses.done { animation: none; } }

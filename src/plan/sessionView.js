@@ -126,7 +126,8 @@ export function renderSession(el, ctx) {
     s.items.splice(at, 0, { exId: p.exId, sets: Array.from({ length: p.sets }, (_, j) => newSet(ex, ctx.sessions, s.date, p.reps, j)) });
     open.i = at; change(); ctx.onOpenExercise(ex);
   }; });
-  el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; change(); };
+  // „Zakończ trening” – powrót do kalendarza, kafelek dnia z animacją „wykonany” (planView); „Wznów” – zostajemy w treningu
+  el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; s.upd = Date.now(); if (s.finished && ctx.onFinished) ctx.onFinished(); else change(); };
   el.querySelector('.ses-remove').onclick = () => { if (confirm(`Usunąć zapis treningu z dnia ${dateLabel(s.date)}?`)) ctx.onDelete(); };
   el.querySelectorAll('.ses-ex').forEach((box) => {
     const i = +box.dataset.i, it = s.items[i], ex = CATALOG_BY_ID[it.exId];

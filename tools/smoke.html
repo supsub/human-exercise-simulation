@@ -202,8 +202,9 @@ const tests = {
     await waitFor(() => data().sessions[0].items.length === 1, 'deska znowu usunięta');
     $('.ses-finish').click();
     await waitFor(() => data().sessions[0].finished, 'trening zakończony');
-    $('.ses-back').click();
-    await waitFor(() => $(`.cal-d.done[data-iso="${iso(yest)}"]`) || ($('.cal-next')?.click(), false), 'wczoraj oznaczone jako wykonane');
+    // „Zakończ trening” wraca do kalendarza na ten dzień, kafelek z animacją „wykonany”
+    await waitFor(() => !$('.ses-ex') && $(`.cal-d.done.just-done[data-iso="${iso(yest)}"]`), 'po „Zakończ trening” powrót do kalendarza z animacją dnia');
+    check(/Wykonany/.test($('.cal-detail .cal-ses')?.textContent ?? ''), 'po zakończeniu szczegóły dnia nie pokazują „Wykonany”');
     // podsumowanie dnia: to, co zrobiono – usunięta seria i usunięte ćwiczenie jawnie przekreślone
     (await dayBtn(yest)).click();
     await waitFor(() => $('.cal-detail .ses-sum'), 'podsumowanie wykonanego treningu');
@@ -438,7 +439,8 @@ const tests = {
     await waitFor(() => /Trening X/.test($('.cal-detail')?.textContent ?? '') && $('.cal-start'), 'wczoraj: trening z planu X');
     $('.cal-start').click();
     await waitFor(() => $('.ses-finish'), 'zapis treningu');
-    $('.ses-finish').click(); $('.ses-back').click();
+    $('.ses-finish').click();
+    await waitFor(() => !$('.ses-ex') && $('.cal-grid'), 'powrót do kalendarza po zakończeniu');
     // zmiana planu na Y od przedwczoraj – wcześniejsze dni zostają przy X, wykonany trening zostaje w historii
     await setPlanFrom('py', isoOf(d(-2)));
     check(/Wcześniej: Plan X/.test($('.cal-plan').textContent) && /Plan Y/.test($('.cal-plan').textContent), `okres planów nieopisany: ${$('.cal-plan').textContent.trim().slice(0, 120)} [zapisane: ${JSON.stringify(data().active)}]`);

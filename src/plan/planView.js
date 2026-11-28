@@ -6,7 +6,7 @@ import { EXERCISE_BY_ID, WEIGHTED } from '../exercises/index.js';
 import { createPlayer } from '../player.js';
 import { createFigure } from '../figure.js';
 import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf, addLoadHint } from './catalog.js';
-import { renderCalendar } from './calendarView.js';
+import { renderCalendar, celebrateDay } from './calendarView.js';
 import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel, weighted } from './sessionView.js';
 import { DAYS, isoDate, parseDate, mondayOf, plannedOn, buildSchedule, worse, analyzePlan, emptyPlan, emptyWorkout, exampleData, migrateV1, volumeStatus, OPTIMAL_WEEKLY, LETTERS, WORKOUT_COLORS } from './analysis.js';
 
@@ -221,6 +221,7 @@ function render() {
     if (ses) renderSession(ui.calendar, { s: ses, badge, sessions: store.sessions,
       onChange: render,
       onClose: () => { openSessionId = null; render(); },
+      onFinished: () => { openSessionId = null; celebrateDay(ses.date); render(); if (phone()) setTimeout(() => ui.calendar.querySelector('.cal-d.just-done')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0); },
       onAdd: () => openBrowseSession(ses),
       selectedExId: selected?.ex.id ?? null,
       onOpenExercise: (ex) => { if (selected?.ex !== ex || selected.anim !== animFor(ex)) selectExercise(ex, 'plan', { keepPanel: selected?.ex === ex }); },

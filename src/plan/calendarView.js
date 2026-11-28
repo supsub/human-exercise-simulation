@@ -44,6 +44,9 @@ function sessionSummary(ses, ctx) {
     <ul class="cal-items ses-sum">${rows.join('') || '<li class="muted">bez ćwiczeń</li>'}</ul>`;
 }
 export function resetCalendar() { month = null; day = null; }
+// po „Zakończ trening”: kalendarz pokazuje ten dzień, a jego kafelek raz odgrywa animację „wykonany”
+let celebrate = null;
+export function celebrateDay(iso) { celebrate = iso; day = iso; moving = false; month = new Date(parseDate(iso).getFullYear(), parseDate(iso).getMonth(), 1); }
 
 // ctx: { plannedFor(date) → id treningu | null, activeOn(iso) → { plan, from, to } | null, periods: [{ plan, from, to }], plans: [plan],
 //        planColor(planId), workout(id), allWorkouts, color(id), letter(id), sessionOn(iso),
@@ -64,7 +67,7 @@ export function renderCalendar(el, ctx) {
     if (act && d.getMonth() === month.getMonth()) inMonth.set(act.plan.id, act);
     const start = act && act.from === iso;
     const cls = ['cal-d', d.getMonth() !== month.getMonth() && 'other', iso === todayIso && 'today', iso === day && 'picked', iso < todayIso && 'past',
-      act && 'in-plan', start && 'p-start', ses && (ses.movedTo ? 'moved' : ses.skipped ? 'skipped' : ses.finished ? 'done' : 'live'), mvIn && 'moved-in'].filter(Boolean).join(' ');
+      act && 'in-plan', start && 'p-start', ses && (ses.movedTo ? 'moved' : ses.skipped ? 'skipped' : ses.finished ? 'done' : 'live'), mvIn && 'moved-in', ses?.finished && iso === celebrate && 'just-done'].filter(Boolean).join(' ');
     const title = [act ? `Plan: ${act.plan.name}` : 'bez planu', ses ? `${ses.name} – ${ses.movedTo ? `przeniesiony na ${short(ses.movedTo)}` : ses.skipped ? 'pominięty' : ses.finished ? 'wykonany' : 'w trakcie'}` : w ? `${w.name}${mvIn ? ` – przeniesiony z ${short(mvIn.date)}` : ''}` : 'odpoczynek'].join(' · ');
     cells.push(`<button class="${cls}" data-iso="${iso}" style="--i:${i};${pc ? `--pc:${pc}` : ''}" title="${esc(title)}">
       ${start ? '<i class="cal-flag">▸</i>' : ''}<span class="n">${d.getDate()}</span>
@@ -160,6 +163,8 @@ export function renderCalendar(el, ctx) {
       <div class="cal-actions">${actions}</div>
     </div>`;
 
+  const celebrated = celebrate; celebrate = null;   // animacja tylko raz
+  if (celebrated) el.querySelector('.cal-detail')?.classList.add('just-done');
   const go = (m) => { month = new Date(month.getFullYear(), month.getMonth() + m, 1); renderCalendar(el, ctx); };
   el.querySelector('.cal-prev').onclick = () => go(-1);
   el.querySelector('.cal-next').onclick = () => go(1);
