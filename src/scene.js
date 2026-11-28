@@ -5,11 +5,13 @@ import { onSex } from './sex.js';
 import { applyFace } from './face.js';
 import { MUSCLES, MUSCLE_BY_ID } from './muscles.js';
 import { smoothstep } from './kinematics.js';
+import { guardContext } from './glGuard.js';
 
 // Wspólna scena 3D: renderer, kamera, światła, manekin, kolorowanie mięśni,
 // znaczniki przeciążeń i "obłoczki" wydechu. Widoki (symulacja / plan) tylko nią sterują.
 
 const canvas = document.getElementById('scene');
+guardContext(canvas);
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;

@@ -364,7 +364,7 @@ body.no-plan .calendar-view, body.no-plan .left-switch { display: none !importan
 .ses-ex.st-started .ses-dot { background: linear-gradient(90deg, var(--st) 50%, transparent 50%); }
 .ses-ex.st-done .ses-dot { background: var(--st); }
 .ses-chev { color: var(--muted); font-size: 12px; }
-.ses-set { display: grid; grid-template-columns: 18px 64px auto 1fr 40px; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.04); }
+.ses-set { display: grid; grid-template-columns: 18px auto auto 1fr 40px; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid rgba(255,255,255,.04); }
 .ses-set:first-of-type { border-top: 0; }
 .ses-set input { width: 100%; padding: 6px; font-size: 15px; text-align: center; }
 .ses-n { color: var(--muted); font-size: 12px; text-align: center; }
@@ -585,3 +585,14 @@ body.guest .guest-bar { display: block; }
 .cal-move-days { display: flex; flex-wrap: wrap; gap: 6px; }
 .cal-move-cancel { align-self: flex-start; }
 .move-chip { color: var(--muted); }
+
+/* Grafika 3D wyłączona przez przeglądarkę (pętla odświeżeń zablokowana) */
+.gl-lost { position: fixed; left: 50%; top: 30%; transform: translate(-50%, -50%); z-index: 50; max-width: 320px; padding: 16px; border-radius: 14px; background: #141b28; border: 1px solid var(--border); text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.gl-lost button { margin-top: 6px; padding: 10px 18px; }
+
+/* ilość na serię: −/+ wokół pola */
+.ses-amtbox { display: flex; align-items: center; gap: 4px; }
+.ses-amtbox input { width: 52px; padding: 6px 2px; font-weight: 600; -moz-appearance: textfield; }
+.ses-rstep { width: 38px; height: 38px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font-size: 18px; cursor: pointer; touch-action: manipulation; }
+.ses-rstep:active { background: rgba(79,179,255,.2); border-color: var(--accent); }
+.ses-set.done .ses-amtbox input { width: 52px; }

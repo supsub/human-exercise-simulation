@@ -88,7 +88,7 @@ export function renderSession(el, ctx) {
           ${weighted(ex, it) ? `<span class="muted small ses-load-hint">${esc(addLoadHint(ex))}</span>` : ''}</div>` : ''}
         ${isOpen ? `${it.sets.map((x, j) => `<div class="ses-set${x.done ? ' done' : ''}" data-j="${j}">
           <span class="ses-n">${j + 1}</span>
-          <input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? 'Sekundy' : 'Powtórzenia'}">
+          <span class="ses-amtbox">${x.done ? '' : `<button class="ses-rstep" data-d="-${r.step}" title="−${r.step}">−</button>`}<input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? 'Sekundy' : 'Powtórzenia'}">${x.done ? '' : `<button class="ses-rstep" data-d="${r.step}" title="+${r.step}">+</button>`}</span>
           <span class="ses-u">${isTime(ex) ? 's' : ex.repsLabel ?? 'powt.'}</span>
           <span></span>
           <button class="ses-done" title="${x.done ? 'Zrobione – kliknij, aby cofnąć' : 'Oznacz serię jako zrobioną'}" aria-pressed="${x.done}">✓</button>
@@ -130,7 +130,15 @@ export function renderSession(el, ctx) {
     box.querySelector('.ses-rmset')?.addEventListener('click', () => { it.sets.pop(); change(); });
     box.querySelectorAll('.ses-set').forEach((row) => {
       const x = it.sets[+row.dataset.j], r = amountRange(ex);
-      row.querySelector('.ses-amt').onchange = (e) => { const v = Math.round(+e.target.value); x.reps = v ? Math.min(r.max, Math.max(r.min, v)) : null; change(); };
+      // ilość: nowa wartość przechodzi też na kolejne niezrobione serie, które miały tę samą ilość
+      const setAmt = (v) => {
+        const prev = x.reps, n = v ? Math.min(r.max, Math.max(r.min, Math.round(v))) : null;
+        x.reps = n;
+        for (const y of it.sets.slice(+row.dataset.j + 1)) if (!y.done && y.reps === prev) y.reps = n;
+        change();
+      };
+      row.querySelector('.ses-amt').onchange = (e) => setAmt(+e.target.value);
+      row.querySelectorAll('.ses-rstep').forEach((b) => { b.onclick = () => setAmt((x.reps ?? defaultAmount(ex)) + +b.dataset.d); });
       // nowy ciężar przechodzi też na kolejne niezrobione serie, które miały ten sam ciężar co ta
       const setKg = (v) => {
         const prev = x.kg, kg = v > 0 ? Math.min(500, Math.round(v * 2) / 2) : null;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { guardContext } from './glGuard.js';
 import { createBody } from './body.js';
 import { onSex } from './sex.js';
 import { MUSCLES } from './muscles.js';
@@ -9,6 +10,7 @@ import { activationColor, pickMuscleAt, TEST_MODE } from './scene.js';
 // bez animacji i bez skaczących liczb. Osobny mały renderer z kamerą ortograficzną.
 
 export function createFigure(canvasEl) {
+  guardContext(canvasEl);
   const renderer = new THREE.WebGLRenderer({ canvas: canvasEl, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;

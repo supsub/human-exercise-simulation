@@ -243,6 +243,12 @@ const tests = {
     await waitFor(() => ses().items[0].sets[0].kg === 1.5, 'przyciski +1/−0,5 nie zmieniają ciężaru');
     check(ses().items[0].sets[1].kg === 1.5, 'ciężar nie przeszedł na następną serię');
     check(card(0).querySelector('.ses-kg').value === '1.5', 'pole ciężaru nie pokazuje nowej wartości');
+    // powtórzenia: −/+ o 1 (zmiana przechodzi na kolejne serie)
+    card(0).querySelector('.ses-set .ses-rstep[data-d="1"]').click();
+    await waitFor(() => ses().items[0].sets[0].reps === 9, 'przycisk + nie dodał powtórzenia');
+    check(ses().items[0].sets[1].reps === 9, 'liczba powtórzeń nie przeszła na następną serię');
+    card(0).querySelector('.ses-set .ses-rstep[data-d="-1"]').click();
+    await waitFor(() => ses().items[0].sets[0].reps === 8, 'przycisk − nie odjął powtórzenia');
     card(0).querySelector('.ses-done').click();
     await waitFor(() => card(0).classList.contains('st-started'), 'jedna seria zrobiona: ćwiczenie „w trakcie”');
     card(0).querySelectorAll('.ses-done')[1].click();
@@ -337,6 +343,24 @@ const tests = {
     $('.cal-undo').click();
     await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'cofnięcie: dziś znowu trening z planu');
     check(data().sessions.some((x) => x.date === yest && x.finished), 'cofnięcie przeniesienia usunęło wykonany trening');
+  },
+  async 'utrata grafiki 3D (telefon bez pamięci): strona sama się odświeża, bez pętli'() {
+    await open();
+    win().sessionStorage.removeItem('hes.glReloadAt');
+    const reloaded = new Promise((r) => (frame.onload = r));
+    const gl = doc().getElementById('scene').getContext('webgl2') ?? doc().getElementById('scene').getContext('webgl');
+    const ext = gl.getExtension('WEBGL_lose_context');
+    check(ext, 'brak WEBGL_lose_context w przeglądarce testowej');
+    ext.loseContext();
+    const ok = await Promise.race([reloaded.then(() => true), sleep(8000).then(() => false)]);
+    hook();
+    check(ok, 'po utracie grafiki strona się nie odświeżyła');
+    await waitFor(() => $('#plan-days')?.children.length || doc().body.classList.contains('no-plan'), 'aplikacja po odświeżeniu');
+    // druga utrata zaraz po odświeżeniu: zamiast pętli – prośba o ręczne odświeżenie
+    const gl2 = doc().getElementById('scene').getContext('webgl2') ?? doc().getElementById('scene').getContext('webgl');
+    gl2.getExtension('WEBGL_lose_context').loseContext();
+    await waitFor(() => $('#gl-lost'), 'komunikat „Odśwież stronę” przy drugiej utracie');
+    win().sessionStorage.removeItem('hes.glReloadAt');
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
