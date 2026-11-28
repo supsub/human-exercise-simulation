@@ -28,7 +28,7 @@ const ui = {
   focus: $('plan-focus'), legend: $('plan-legend'), score: $('plan-score'), groups: $('plan-groups'), warnings: $('plan-warnings'), recs: $('plan-recs'),
   panel: $('picker'), panelTitle: $('picker-title'), panelClose: $('picker-close'),
   browse: $('picker-browse'), search: $('picker-search'), cats: $('picker-cats'), list: $('picker-list'),
-  detail: $('picker-detail'), dTop: $('d-top'), dAlts: $('d-alts'), dInfo: $('d-info'), dTech: $('d-technique'), dMuscles: $('d-muscles'),
+  detail: $('picker-detail'), dTop: $('d-top'), dAlts: $('d-alts'), loadSwitch: $('load-switch'), dInfo: $('d-info'), dTech: $('d-technique'), dMuscles: $('d-muscles'),
   exAction: $('ex-action'), bar: $('player-bar'), play: $('play'), speed: $('speed'), pbName: $('pb-name'), pbClose: $('pb-close'),
 };
 // Telefon: wybór ćwiczenia z planu nie zasłania planu – model ćwiczy, a opis / błędy / mięśnie
@@ -658,6 +658,7 @@ function deselect() {
   player.state.frozen = false;
   player.setExercise(null);
   ui.bar.hidden = true;
+  ui.loadSwitch.hidden = true;
   ui.detail.hidden = true;
   setScenery([]);
   updateStressMarkers([], 0, 0);
@@ -683,10 +684,6 @@ function renderDetailTop() {
     ${from === 'list' ? '<button class="link back">← wróć do listy</button>' : ''}
     <div class="d-title"><h2>${esc(ex.name)}</h2>
       <div class="muted small">${ex.category} · ${ex.equipment}${selected.anim ? '' : ' · bez animacji – model pokazuje mapę mięśni'}</div></div>
-    ${loadOf(ex) === 'body' ? `<div class="ses-load d-load" role="group" aria-label="Obciążenie">
-      <button class="ses-load-b${isWeighted(ex) ? '' : ' on'}" data-w="0">Masa ciała</button>
-      <button class="ses-load-b${isWeighted(ex) ? ' on' : ''}" data-w="1">+ Obciążenie</button>
-      ${isWeighted(ex) ? `<span class="muted small ses-load-hint">${esc(addLoadHint(ex))}${ex.animated && !WEIGHTED[ex.id] ? ' (model pokazuje ruch bez obciążenia)' : ''}</span>` : ''}</div>` : ''}
     <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ Zamienniki <span class="muted">– te same mięśnie</span></button>
     <div class="d-add">
       ${focusId
@@ -704,7 +701,7 @@ function renderDetailTop() {
   ui.dInfo.innerHTML = `<p class="d-text">${ex.how}</p><p class="d-tip">💡 ${ex.tip}</p>`;
   renderAlternatives();
   ui.dTop.querySelector('.back')?.addEventListener('click', backToList);
-  ui.dTop.querySelectorAll('.d-load .ses-load-b').forEach((b) => { b.onclick = () => { const on = b.dataset.w === '1'; if (on !== isWeighted(ex)) setWeighted(ex, on); }; });
+  renderLoadSwitch();
   ui.dTop.querySelector('.alt-toggle').onclick = () => { altsOpen = !altsOpen; altBase = ex; renderDetailTop(); if (altsOpen) ui.dAlts.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   for (const b of [ui.dTop, ui.exAction]) b.querySelector('.d-add-btn')?.addEventListener('click', () => addToWorkout(ex, focusId));
   renderMuscleSummary();
@@ -749,6 +746,17 @@ function renderAlternatives() {
     row.onclick = (e) => { if (!e.target.closest('.alt-swap')) selectExercise(a, selected.from, { alts: base }); };
     row.querySelector('.alt-swap')?.addEventListener('click', () => replaceExercise(base, a));
   });
+}
+
+// Przełącznik „Masa ciała / + Obciążenie” na modelu – widoczny od razu (także na telefonie, gdy arkusz z opisem jest zamknięty)
+function renderLoadSwitch() {
+  const ex = selected?.ex, el = ui.loadSwitch;
+  el.hidden = !ex || loadOf(ex) !== 'body';
+  if (el.hidden) { el.innerHTML = ''; return; }
+  const on = isWeighted(ex);
+  el.innerHTML = `<div class="ls-row"><button class="ses-load-b${on ? '' : ' on'}" data-w="0">Masa ciała</button><button class="ses-load-b${on ? ' on' : ''}" data-w="1">+ Obciążenie</button></div>
+    ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))}</div>` : ''}`;
+  el.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => { const w = b.dataset.w === '1'; if (w !== isWeighted(ex)) setWeighted(ex, w); }; });
 }
 
 // Krótkie podsumowanie pod figurą zamiast długiej listy wszystkich mięśni

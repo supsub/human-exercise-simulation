@@ -612,3 +612,12 @@ body.guest .guest-bar { display: block; }
 .cal-d.just-done .cal-mark { animation: calCheckIn .55s cubic-bezier(.2,.8,.3,1) .35s both; }
 .cal-detail.just-done .cal-ses.done { animation: calDetailIn .4s ease-out .3s both; }
 @media (prefers-reduced-motion: reduce) { .cal-d.just-done, .cal-d.just-done .cal-mark, .cal-detail.just-done .cal-ses.done { animation: none; } }
+
+/* przełącznik obciążenia na modelu 3D */
+.load-switch { position: fixed; left: 50%; transform: translateX(-50%); bottom: 76px; z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.load-switch .ls-row { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(15,20,30,.82); border: 1px solid var(--border); backdrop-filter: blur(8px); pointer-events: auto; }
+.load-switch .ses-load-b { border: 0; }
+.load-switch .ls-hint { font-size: 12px; color: var(--text); background: rgba(15,20,30,.72); padding: 2px 10px; border-radius: 999px; }
+@media (max-width: 760px) {
+  .load-switch { left: 8px; transform: none; bottom: auto; top: calc(var(--nav) + 8px); align-items: flex-start; z-index: 24; }
+}

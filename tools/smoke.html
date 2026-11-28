@@ -29,9 +29,11 @@ async function waitFor(fn, what, ms = 20000) {   // zimny start (moduły z CDN) 
 function check(cond, what) { if (!cond) throw new Error(what); }
 // mock: (url, opts, w) => Promise<Response> | undefined – udawany serwer Supabase (src/sync.js używa go w ramce testów)
 async function open(setup = () => {}, mock = null, query = '') {
+  // najpierw zamykamy poprzednią stronę: inaczej dostaje zdarzenia „storage” o czyszczeniu danych (jak wylogowanie
+  // w innej karcie), zapisuje plan gościa i nadpisuje dane przygotowane dla następnego testu
+  frame.src = 'about:blank'; await sleep(50);
   localStorage.clear();
   setup();
-  frame.src = 'about:blank'; await sleep(50);
   window.__hesFetch = mock ? (url, opts = {}, w) => mock(String(url?.url ?? url), opts, w) ?? w.fetch(url, opts) : null;
   await new Promise((r) => { frame.onload = r; frame.src = '../index.html' + query; });
   hook();
@@ -379,12 +381,12 @@ const tests = {
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'pushup', sets: 3, reps: 10 }, { exId: 'side_plank', sets: 2, reps: 30 }] }], currentId: 'g1' })));
     await waitFor(() => $('#plan-days [data-ex="pushup"]'), 'plan');
     $('#plan-days [data-ex="pushup"]').click();
-    await waitFor(() => $('#d-top .d-load'), 'przełącznik obciążenia przy pompkach');
+    await waitFor(() => visible('#load-switch'), 'przełącznik obciążenia na modelu przy pompkach');
     check($('#picker-detail').dataset.anim === 'pushup', 'na start nie zwykła pompka');
-    $('#d-top .d-load .ses-load-b[data-w="1"]').click();
+    $('#load-switch .ses-load-b[data-w="1"]').click();
     await waitFor(() => $('#picker-detail').dataset.anim === 'pushup_weighted', 'model: pompka z talerzem na plecach');
-    check(/talerz na plecach/.test($('#d-top .ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi „talerz na plecach”');
-    $('#d-top .d-load .ses-load-b[data-w="0"]').click();
+    check(/talerz na plecach/.test($('#load-switch .ls-hint')?.textContent ?? ''), 'brak podpowiedzi „talerz na plecach”');
+    $('#load-switch .ses-load-b[data-w="0"]').click();
     await waitFor(() => $('#picker-detail').dataset.anim === 'pushup', 'powrót do pompki bez obciążenia');
     // każde ćwiczenie z przełącznikiem obciążenia ma na modelu wariant z obciążeniem
     const cat = await import('../src/plan/catalog.js'), exs = await import('../src/exercises/index.js');
@@ -393,7 +395,7 @@ const tests = {
     // deski bokiem się nie dociąża – bez przełącznika
     $('#plan-days [data-ex="side_plank"]').click();
     await waitFor(() => /Deska bokiem/.test($('#pb-name')?.textContent ?? ''), 'deska bokiem');
-    check(!$('#d-top .d-load'), 'deska bokiem ma przełącznik obciążenia');
+    check(!visible('#load-switch'), 'deska bokiem ma przełącznik obciążenia');
   },
   async 'historia się nie zmienia: zmiana ćwiczenia w planie nie zmienia podsumowań minionych dni'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], now = new Date();
@@ -544,6 +546,17 @@ const tests = {
     $('#picker-close').click();
     await waitFor(() => visible('#mobile-tabs'), 'zakładki wracają po zamknięciu listy', 5000);
   },
+  async 'telefon, tryb Plan: wspięcia na palce – przełącznik „+ Obciążenie” widoczny od razu na modelu'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'calf_raise', sets: 3, reps: 15 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && $('#plan-days [data-ex="calf_raise"]'), 'plan ze wspięciami');
+    $('#plan-days [data-ex="calf_raise"]').click();
+    await waitFor(() => visible('#pb-chips'), 'pasek ćwiczenia pod modelem');
+    check(visible('#load-switch'), 'na telefonie w trybie Plan nie widać przełącznika obciążenia (bez otwierania opisu)');
+    $('#load-switch .ses-load-b[data-w="1"]').click();
+    await waitFor(() => $('#picker-detail').dataset.anim === 'calf_raise_weighted', 'model: wspięcia z hantlami');
+    check(/hantle/.test($('#load-switch .ls-hint')?.textContent ?? ''), 'brak podpowiedzi „hantle w dłoniach”');
+  },
   async 'telefon: ćwiczenie z planu – plan widoczny, więc zakładki zostają; rozwinięta sekcja je chowa'() {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'squat', sets: 3, reps: 10 }] }], currentId: 'g1' })));
@@ -593,7 +606,7 @@ const tests = {
       localStorage.setItem('hes.data.v2', JSON.stringify({ ...ACCOUNT, currentId: 'p1' }));
     }, srv.mock);
     await waitFor(() => $('#auth-open').dataset.state === 'ok', 'synchronizacja z (udawanym) kontem', 25000).catch((e) => { throw new Error(`${e.message} (stan: ${$('#auth-open').dataset.state}, zapytania: ${srv.calls?.join(', ') ?? 'brak'})`); });
-    check($('#plan-select').selectedOptions[0]?.textContent === 'Plan z konta', 'nie widać planu z konta');
+    check($('#plan-select').selectedOptions[0]?.textContent === 'Plan z konta', `nie widać planu z konta (jest: ${$('#plan-select').selectedOptions[0]?.textContent})`);
     $('#auth-open').click();
     await waitFor(() => visible('#auth-logout'), 'przycisk „Wyloguj”');
     const reloaded = new Promise((r) => (frame.onload = r));
@@ -765,7 +778,7 @@ const out = [];
 const only = new URLSearchParams(location.search).get('only');   // ?only=fragment nazwy – tylko wybrane scenariusze
 const [pk, pn] = (new URLSearchParams(location.search).get('part') ?? '0/1').split('/').map(Number);   // ?part=k/n – co n-ty scenariusz (równolegle)
 for (const [i, [name, fn]] of Object.entries(tests).entries()) {
-  if (only && !name.includes(only)) continue;
+  if (only && !only.split('|').some((o) => name.includes(o))) continue;
   if (i % pn !== pk) continue;
   errors = [];
   try { await fn(); if (errors.length) throw new Error(errors.join('; ')); out.push(`✔ ${name}`); }
