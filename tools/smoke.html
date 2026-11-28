@@ -170,12 +170,15 @@ const tests = {
     $('.cal-start').click();
     await waitFor(() => doc().querySelectorAll('.ses-ex').length === 2, 'trening z ćwiczeniami z planu');
     check(doc().querySelectorAll('.ses-ex')[0].querySelectorAll('.ses-set').length === 3, 'wyciskanie: 3 serie jak w planie');
-    check(doc().querySelectorAll('.ses-ex')[1].querySelector('.ses-amt').value === '45', 'deska: 45 s jak w planie');
     // model 3D pokazuje bieżące ćwiczenie, stuknięcie innej karty przełącza model
     await waitFor(() => /Wyciskanie sztangi/.test($('#pb-name')?.textContent ?? '') && $('.ses-ex.cur'), 'model pokazuje pierwsze ćwiczenie treningu');
-    doc().querySelectorAll('.ses-ex')[1].click();
-    await waitFor(() => /Deska/.test($('#pb-name')?.textContent ?? '') && doc().querySelectorAll('.ses-ex')[1].classList.contains('cur'), 'stuknięta karta: model pokazuje deskę');
+    const card = (i) => doc().querySelectorAll('.ses-ex')[i];
+    card(1).querySelector('.ses-ex-head').click();
+    await waitFor(() => /Deska/.test($('#pb-name')?.textContent ?? '') && card(1).classList.contains('cur'), 'stuknięta karta: model pokazuje deskę');
+    check(card(1).querySelector('.ses-amt').value === '45', 'deska: 45 s jak w planie');
     check(visible('#calendar-view') && $('.ses-ex'), 'po wybraniu ćwiczenia zniknął widok treningu');
+    card(0).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(0).classList.contains('open'), 'z powrotem wyciskanie');
     const kg = $('.ses-ex .ses-kg'); kg.value = '40'; kg.dispatchEvent(new (win().Event)('change'));
     await waitFor(() => data()?.sessions?.[0]?.items[0].sets[0].kg === 40, 'ciężar zapisany');
     $('.ses-ex .ses-done').click();
@@ -183,7 +186,9 @@ const tests = {
     // edycja tylko tego dnia: jedna seria wyciskania mniej, usunięcie deski – plan bez zmian
     $('.ses-ex .ses-rmset').click();
     await waitFor(() => data().sessions[0].items[0].sets.length === 2, 'seria usunięta');
-    doc().querySelectorAll('.ses-ex')[1].querySelector('.ses-del').click();
+    card(1).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(1).querySelector('.ses-del'), 'rozwinięta deska');
+    card(1).querySelector('.ses-del').click();
     await waitFor(() => data().sessions[0].items.length === 1, 'deska usunięta z treningu');
     check(data().workouts[0].items.length === 2, 'usunięcie z treningu dnia zmieniło plan');
     $('.ses-finish').click();
@@ -204,6 +209,71 @@ const tests = {
     await waitFor(() => $('.ses-ex .ses-kg'), 'dzisiejszy trening');
     check($('.ses-ex .ses-kg').value === '40', `dzisiejszy trening nie podpowiada ostatniego ciężaru (jest „${$('.ses-ex .ses-kg').value}”)`);
     check(data().sessions.length === 2, 'drugi zapis treningu nie powstał');
+  },
+  async 'trening dnia: zwinięte karty, rozwinięta najwyżej jedna, kolory stanu, przyciski ±kg'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 2, reps: 8 }, { exId: 'plank', sets: 2, reps: 45 }, { exId: 'squat', sets: 3, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading'), 'start');
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', isoOf(new Date(Date.now() - 7 * 864e5)));
+    $(`.cal-d[data-iso="${isoOf(new Date())}"]`).click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'przycisk „Zacznij trening”');
+    $('.cal-start').click();
+    await waitFor(() => doc().querySelectorAll('.ses-ex').length === 3, 'trening z 3 ćwiczeniami');
+    const card = (i) => doc().querySelectorAll('.ses-ex')[i], ses = () => data().sessions[0];
+    const openCards = () => [...doc().querySelectorAll('.ses-ex')].filter((c) => c.querySelector('.ses-set')).length;
+    check(openCards() === 1 && card(0).classList.contains('open'), 'na start nie jest rozwinięte tylko pierwsze ćwiczenie');
+    check(/Deska/.test(card(1).textContent) && /2 serie: 45 s/.test(card(1).textContent), 'zwinięta karta nie pokazuje nazwy i skrótu serii');
+    check([0, 1, 2].every((i) => card(i).classList.contains('st-todo')), 'nowe ćwiczenia nie są oznaczone jako nie zaczęte');
+    card(2).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(2).classList.contains('open'), 'rozwinięcie przysiadu');
+    check(openCards() === 1 && !card(0).classList.contains('open'), 'rozwinięcie B nie zwinęło A');
+    card(2).querySelector('.ses-ex-head').click();
+    await waitFor(() => openCards() === 0, 'ponowne stuknięcie zwija ćwiczenie');
+    card(0).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(0).querySelector('.ses-step'), 'przyciski ciężaru');
+    const step = (d) => card(0).querySelector(`.ses-set .ses-step[data-d="${d}"]`).click();
+    step('1'); step('1'); step('-0.5');
+    await waitFor(() => ses().items[0].sets[0].kg === 1.5, 'przyciski +1/−0,5 nie zmieniają ciężaru');
+    check(ses().items[0].sets[1].kg === 1.5, 'ciężar nie przeszedł na następną serię');
+    check(card(0).querySelector('.ses-kg').value === '1.5', 'pole ciężaru nie pokazuje nowej wartości');
+    card(0).querySelector('.ses-done').click();
+    await waitFor(() => card(0).classList.contains('st-started'), 'jedna seria zrobiona: ćwiczenie „w trakcie”');
+    card(0).querySelectorAll('.ses-done')[1].click();
+    await waitFor(() => card(0).classList.contains('st-done'), 'wszystkie serie zrobione: ćwiczenie „zrobione”');
+    check(card(1).classList.contains('open') && openCards() === 1, 'po ostatniej serii nie rozwinęło się następne ćwiczenie');
+    await waitFor(() => /Deska/.test($('#pb-name')?.textContent ?? ''), 'model pokazuje następne ćwiczenie');
+    // przysiad (masa ciała): domyślnie bez pól ciężaru; „+ Obciążenie” je pokazuje z podpowiedzią, „Masa ciała” czyści ciężar
+    card(2).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(2).querySelector('.ses-load'), 'przełącznik obciążenia przy przysiadzie');
+    check(!card(2).querySelector('.ses-kg') && /Masa ciała/.test(card(2).querySelector('.ses-load-b.on').textContent), 'ćwiczenie z masą ciała od razu pokazuje pola ciężaru');
+    card(2).querySelector('.ses-load-b[data-w="1"]').click();
+    await waitFor(() => card(2).querySelector('.ses-kg'), '„+ Obciążenie” pokazuje pola ciężaru');
+    check(/hantle/.test(card(2).querySelector('.ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi, jak dociążyć');
+    card(2).querySelector('.ses-step[data-d="1"]').click();
+    await waitFor(() => ses().items[2].sets[0].kg === 1, 'dociążenie przysiadu');
+    card(2).querySelector('.ses-load-b[data-w="0"]').click();
+    await waitFor(() => !card(2).querySelector('.ses-kg'), '„Masa ciała” chowa pola ciężaru');
+    check(ses().items[2].sets.every((x) => x.kg === null), 'powrót do masy ciała nie wyczyścił ciężaru');
+  },
+  async 'trening dnia: ciężary seria po serii z poprzedniego razu + „ostatnio: …”'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], ago = (n) => isoOf(new Date(Date.now() - n * 864e5));
+    const past = (date, kgs, upd) => ({ id: 'p' + date, date, planId: 'g1', workoutId: 'gw', name: 'Trening A', finished: true, upd,
+      items: [{ exId: 'bench', sets: kgs.map((kg) => ({ reps: 8, kg, done: true })) }] });
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 4, reps: 8 }] }], currentId: 'g1',
+      sessions: [past(ago(10), [40, 40, 40], 1), past(ago(3), [50, 55, 60], 2)] })));
+    await waitFor(() => !visible('#app-loading'), 'start');
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', ago(14));
+    $(`.cal-d[data-iso="${isoOf(new Date())}"]`).click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'przycisk „Zacznij trening”');
+    $('.cal-start').click();
+    await waitFor(() => $('.ses-ex .ses-kg'), 'trening');
+    const kgs = [...doc().querySelectorAll('.ses-ex .ses-kg')].map((x) => x.value).join(',');
+    check(kgs === '50,55,60,60', `ciężary nie z ostatniego treningu seria po serii (są ${kgs})`);
+    check(/Poprzednio \(\d+ \S+\): 3 serie po 8 powt\.: 50 \/ 55 \/ 60 kg/.test($('.ses-last')?.textContent ?? ''), `brak „Poprzednio (data): …” (${$('.ses-last')?.textContent})`);
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

@@ -200,7 +200,7 @@ function render() {
   if (view === 'calendar') {
     migrateActive();
     const ses = openSession();
-    if (ses) renderSession(ui.calendar, { s: ses, badge,
+    if (ses) renderSession(ui.calendar, { s: ses, badge, sessions: store.sessions,
       onChange: render,
       onClose: () => { openSessionId = null; render(); },
       onAdd: () => openBrowseSession(ses),
@@ -479,7 +479,7 @@ function openBrowseSession(ses) {
 function addToSession(ex) {
   const ses = browseSession;
   if (!ses || ses.items.some((it) => it.exId === ex.id)) return;
-  ses.items.push({ exId: ex.id, sets: Array.from({ length: 3 }, () => newSet(ex, store.sessions, ses.date)) });
+  ses.items.push({ exId: ex.id, sets: Array.from({ length: 3 }, (_, j) => newSet(ex, store.sessions, ses.date, undefined, j)) });
   ses.upd = Date.now();
   closePanel();   // z powrotem do treningu
 }
