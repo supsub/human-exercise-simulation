@@ -124,7 +124,7 @@ export function renderSession(el, ctx) {
     box.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => {
       const on = b.dataset.w === '1'; if (on === weighted(ex, it)) return;
       it.weighted = on; if (!on) it.sets.forEach((x) => { x.kg = null; });
-      change();
+      change(); ctx.onOpenExercise(ex);   // model: wariant z obciążeniem / bez
     }; });
     box.querySelector('.ses-addset').onclick = () => { const last = it.sets.at(-1); it.sets.push({ reps: last?.reps ?? defaultAmount(ex), kg: last?.kg ?? null, done: false }); change(); };
     box.querySelector('.ses-rmset')?.addEventListener('click', () => { it.sets.pop(); change(); });

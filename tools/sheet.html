@@ -20,7 +20,8 @@
   <script type="module">
     import * as THREE from 'three';
     import { createBody } from '../src/body.js';
-    import { EXERCISES } from '../src/exercises/index.js';
+    import { EXERCISES as BASE, EXTRA_CHECKED } from '../src/exercises/index.js';
+    const EXERCISES = [...BASE, ...EXTRA_CHECKED];   // + warianty z obciążeniem (np. pompka z talerzem na plecach)
     import { sampleExercise } from '../src/exercises/common.js';
     import * as physics from '../src/physics.js';
     import * as grips from '../src/exercises/grips.js';

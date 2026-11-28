@@ -10,6 +10,7 @@
 // przesuwa się po drążku (test sprawdza też to). Wolne dłonie zwisają naturalnie: wnętrzem do ud.
 export const GRIPS = {
   pushup: { expect: 'przód/środek' },                            // dłonie płasko na podłodze, palce do przodu
+  pushup_weighted: { expect: 'przód/środek' },                   // jak pompka (talerz na plecach)
   squat: { expect: 'środek/przód', pron: 90 },                   // bez sztangi: ręce w przód dla równowagi
   curl: { expect: 'przód/zewn' },                                // podchwyt
   bench: { expect: 'stopy/środek' },

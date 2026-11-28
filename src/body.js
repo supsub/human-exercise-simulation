@@ -516,7 +516,7 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
     if (_u.lengthSq() < 0.5) _u.set(1, 0, 0);
     return cyl(_l.copy(_c).addScaledVector(_u, len / 2), _r.copy(_c).addScaledVector(_u, -len / 2), r, mat);
   }
-  const gobletShape = { base: null, r: 0 }, plateShape = { c: null, n: null }, padShape = [];   // padShape: poduszki maszyny [{ a, b, r }] – test fizyki
+  const gobletShape = { base: null, r: 0 }, plateShape = { c: null, n: null }, padShape = [], backPlateShape = { c: null, n: null, r: 0 };   // padShape: poduszki maszyny [{ a, b, r }] – test fizyki
   function updateWorldProps(props = {}) {
     if (!worldProps.parent && root.parent) root.parent.add(worldProps);
     used = 0;
@@ -579,6 +579,16 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
       const n = new THREE.Vector3(-e[4], -e[5], -e[6]).normalize();
       plateShape.c = c.clone(); plateShape.n = n.clone();
       cyl(c.clone().addScaledVector(n, 0.002), c.clone().addScaledVector(n, 0.042), 0.32, plateMat);
+    }
+    if (props.backPlate) {
+      // talerz obciążenia leżący płasko na górnej części pleców (pompki z obciążeniem): środek na wysokości łopatek,
+      // 3 mm nad najwyżej wystającymi mięśniami pleców (−12,4 cm od osi tułowia), normalna = „w górę pleców” (−Z tułowia)
+      const t = joints.lumbar.matrixWorld;
+      const c = new THREE.Vector3(0, 0.32, -0.127).applyMatrix4(t);
+      const e = t.elements, n = new THREE.Vector3(-e[8], -e[9], -e[10]).normalize();
+      backPlateShape.c = c.clone(); backPlateShape.n = n.clone(); backPlateShape.r = 0.15;
+      cyl(c.clone(), c.clone().addScaledVector(n, 0.035), 0.15, plateMat);
+      cyl(c.clone().addScaledVector(n, 0.034), c.clone().addScaledVector(n, 0.037), 0.03, metal);   // piasta
     }
     if (props.pads) {
       // Maszyna do odwodzenia / przywodzenia: poduszki na dźwigniach przy kolanach (side 'out' – po zewnętrznej,
@@ -732,6 +742,6 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   }
   setSex(sex);
 
-  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, materials,
+  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, backPlateShape, materials,
     get muscleMeshes() { return muscleMeshes; }, get sex() { return currentSex; }, setSex, nose, faceParts, setPose, setBreath, setMouth, setMouthOnFace, mouthWorld, resolvePose };
 }

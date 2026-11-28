@@ -2,12 +2,12 @@ import { paintMuscles, flyCamera, jumpCamera, controls, body, pickMuscle, showTo
   updateBreathPuffs, updateStressMarkers, onMuscleTap, setScenery, WEEK_THRESHOLDS, DAY_THRESHOLDS } from '../scene.js';
 import { MUSCLES, MUSCLE_BY_ID } from '../muscles.js';
 import { roleOf } from '../exercises/common.js';
-import { EXERCISE_BY_ID } from '../exercises/index.js';
+import { EXERCISE_BY_ID, WEIGHTED } from '../exercises/index.js';
 import { createPlayer } from '../player.js';
 import { createFigure } from '../figure.js';
-import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf } from './catalog.js';
+import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf, addLoadHint } from './catalog.js';
 import { renderCalendar } from './calendarView.js';
-import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel } from './sessionView.js';
+import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel, weighted } from './sessionView.js';
 import { DAYS, isoDate, parseDate, mondayOf, plannedOn, buildSchedule, worse, analyzePlan, emptyPlan, emptyWorkout, exampleData, migrateV1, volumeStatus, OPTIMAL_WEEKLY, LETTERS, WORKOUT_COLORS } from './analysis.js';
 
 // Jedyny widok aplikacji: plan treningowy z modelem 3D.
@@ -47,6 +47,18 @@ let browseMuscle = null;    // lista „ćwiczenia na mięsień” (kliknięty m
 let browseCat = null;
 let browseSession = null;   // lista ćwiczeń otwarta z zapisu treningu (dodawanie do tego dnia, nie do planu)
 let openSessionId = null;   // otwarty zapis treningu (w widoku kalendarza)
+// wariant „z obciążeniem” ćwiczenia z masą ciała: w otwartym treningu dnia – ustawienie karty ćwiczenia,
+// poza nim – przełącznik w widoku ćwiczenia (pamiętany do końca wizyty)
+const weightView = new Set();
+const sessionItem = (ex) => (view === 'calendar' ? openSession()?.items.find((it) => it.exId === ex.id) : null) ?? null;
+const isWeighted = (ex) => loadOf(ex) === 'body' && (sessionItem(ex) ? weighted(ex, sessionItem(ex)) : weightView.has(ex.id));
+const animFor = (ex) => (ex.animated ? (isWeighted(ex) && WEIGHTED[ex.id]) || EXERCISE_BY_ID[ex.animated] : null);
+function setWeighted(ex, on) {
+  const it = sessionItem(ex);
+  if (it) { it.weighted = on; if (!on) it.sets.forEach((x) => { x.kg = null; }); openSession().upd = Date.now(); }
+  else if (on) weightView.add(ex.id); else weightView.delete(ex.id);
+  selectExercise(ex, selected?.from ?? 'plan', { wid: selected?.wid, keepPanel: true });
+}
 let altsOpen = false;       // rozwinięta lista zamienników
 let altBase = null;         // ćwiczenie, dla którego szukamy zamienników (zostaje, gdy podglądamy zamiennik)
 // ---------- Okresy realizacji planów (kalendarz): store.active = [{ planId, from: 'RRRR-MM-DD' }] ----------
@@ -211,7 +223,7 @@ function render() {
       onClose: () => { openSessionId = null; render(); },
       onAdd: () => openBrowseSession(ses),
       selectedExId: selected?.ex.id ?? null,
-      onOpenExercise: (ex) => { if (selected?.ex !== ex) selectExercise(ex, 'plan'); },
+      onOpenExercise: (ex) => { if (selected?.ex !== ex || selected.anim !== animFor(ex)) selectExercise(ex, 'plan', { keepPanel: selected?.ex === ex }); },
       onAlternatives: (ex) => { selectExercise(ex, 'plan', { alts: true }); if (phone()) { showSection('info'); syncTabs(); } },
       onDelete: () => { store.sessions = store.sessions.filter((x) => x !== ses); openSessionId = null; render(); } });
     else renderCalendar(ui.calendar, { plannedFor, activeOn, periods: periods(), plans: store.plans, workout, allWorkouts: store.workouts, color, letter, planColor,
@@ -605,10 +617,10 @@ function cameraFor(anim, pos = anim.cameraPosition) {
   return [pos.map((v, i) => tg[i] + (v - tg[i]) * 1.3), tg];
 }
 
-function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null } = {}) {
+function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false } = {}) {
   // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
   if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
-  const anim = ex.animated ? EXERCISE_BY_ID[ex.animated] : null;
+  const anim = animFor(ex);
   updateStressMarkers([], 0, 0);
   // wid: trening planu, z którego kliknięto ćwiczenie (cel „Zamień”); przy podglądzie zamiennika zostaje
   selected = { ex, anim, from, wid: wid ?? (alts && alts !== true ? selected?.wid : alts === true && selected?.ex === ex ? selected.wid : null) ?? null };
@@ -618,10 +630,11 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
   player.setExercise(anim, t);
   // telefon + plan: plan zostaje na ekranie, szczegóły dopiero po kliknięciu przycisku na pasku
   // (przy przeglądaniu zamienników arkusz zostaje otwarty – lista i „Zamień” pod ręką)
-  ui.panel.hidden = phone() && from === 'plan' && !alts;
+  ui.panel.hidden = keepPanel ? ui.panel.hidden : phone() && from === 'plan' && !alts;
   ui.browse.hidden = true;
   ui.detail.hidden = false;
   ui.detail.classList.toggle('from-plan', from === 'plan');
+  ui.detail.dataset.anim = anim?.id ?? '';   // który ruch pokazuje model (np. wariant z obciążeniem) – też dla testów
   showSection('info');
   ui.panelTitle.textContent = from === 'list' ? listTitle() : phone() ? ex.name : 'Ćwiczenie';
   ui.pbName.textContent = ex.name;
@@ -669,6 +682,10 @@ function renderDetailTop() {
     ${from === 'list' ? '<button class="link back">← wróć do listy</button>' : ''}
     <div class="d-title"><h2>${esc(ex.name)}</h2>
       <div class="muted small">${ex.category} · ${ex.equipment}${selected.anim ? '' : ' · bez animacji – model pokazuje mapę mięśni'}</div></div>
+    ${loadOf(ex) === 'body' ? `<div class="ses-load d-load" role="group" aria-label="Obciążenie">
+      <button class="ses-load-b${isWeighted(ex) ? '' : ' on'}" data-w="0">Masa ciała</button>
+      <button class="ses-load-b${isWeighted(ex) ? ' on' : ''}" data-w="1">+ Obciążenie</button>
+      ${isWeighted(ex) ? `<span class="muted small ses-load-hint">${esc(addLoadHint(ex))}${ex.animated && !WEIGHTED[ex.id] ? ' (model pokazuje ruch bez obciążenia)' : ''}</span>` : ''}</div>` : ''}
     <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ Zamienniki <span class="muted">– te same mięśnie</span></button>
     <div class="d-add">
       ${focusId
@@ -686,6 +703,7 @@ function renderDetailTop() {
   ui.dInfo.innerHTML = `<p class="d-text">${ex.how}</p><p class="d-tip">💡 ${ex.tip}</p>`;
   renderAlternatives();
   ui.dTop.querySelector('.back')?.addEventListener('click', backToList);
+  ui.dTop.querySelectorAll('.d-load .ses-load-b').forEach((b) => { b.onclick = () => { const on = b.dataset.w === '1'; if (on !== isWeighted(ex)) setWeighted(ex, on); }; });
   ui.dTop.querySelector('.alt-toggle').onclick = () => { altsOpen = !altsOpen; altBase = ex; renderDetailTop(); if (altsOpen) ui.dAlts.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   for (const b of [ui.dTop, ui.exAction]) b.querySelector('.d-add-btn')?.addEventListener('click', () => addToWorkout(ex, focusId));
   renderMuscleSummary();

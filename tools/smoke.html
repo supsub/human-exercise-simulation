@@ -261,11 +261,13 @@ const tests = {
     check(!card(2).querySelector('.ses-kg') && /Masa ciała/.test(card(2).querySelector('.ses-load-b.on').textContent), 'ćwiczenie z masą ciała od razu pokazuje pola ciężaru');
     card(2).querySelector('.ses-load-b[data-w="1"]').click();
     await waitFor(() => card(2).querySelector('.ses-kg'), '„+ Obciążenie” pokazuje pola ciężaru');
-    check(/hantle/.test(card(2).querySelector('.ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi, jak dociążyć');
+    await waitFor(() => $('#picker-detail').dataset.anim === 'goblet_squat', 'model: przysiad z obciążeniem (hantel przy klatce)');
+    check(/hantel/.test(card(2).querySelector('.ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi, jak dociążyć');
     card(2).querySelector('.ses-step[data-d="1"]').click();
     await waitFor(() => ses().items[2].sets[0].kg === 1, 'dociążenie przysiadu');
     card(2).querySelector('.ses-load-b[data-w="0"]').click();
     await waitFor(() => !card(2).querySelector('.ses-kg'), '„Masa ciała” chowa pola ciężaru');
+    await waitFor(() => $('#picker-detail').dataset.anim === 'squat', 'model: przysiad bez obciążenia');
     check(ses().items[2].sets.every((x) => x.kg === null), 'powrót do masy ciała nie wyczyścił ciężaru');
   },
   async 'trening dnia: ciężary seria po serii z poprzedniego razu + „ostatnio: …”'() {
@@ -361,6 +363,23 @@ const tests = {
     gl2.getExtension('WEBGL_lose_context').loseContext();
     await waitFor(() => $('#gl-lost'), 'komunikat „Odśwież stronę” przy drugiej utracie');
     win().sessionStorage.removeItem('hes.glReloadAt');
+  },
+  async 'ćwiczenie z masą ciała: przełącznik „+ Obciążenie” w widoku ćwiczenia pokazuje na modelu wariant z obciążeniem'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'pushup', sets: 3, reps: 10 }, { exId: 'side_plank', sets: 2, reps: 30 }] }], currentId: 'g1' })));
+    await waitFor(() => $('#plan-days [data-ex="pushup"]'), 'plan');
+    $('#plan-days [data-ex="pushup"]').click();
+    await waitFor(() => $('#d-top .d-load'), 'przełącznik obciążenia przy pompkach');
+    check($('#picker-detail').dataset.anim === 'pushup', 'na start nie zwykła pompka');
+    $('#d-top .d-load .ses-load-b[data-w="1"]').click();
+    await waitFor(() => $('#picker-detail').dataset.anim === 'pushup_weighted', 'model: pompka z talerzem na plecach');
+    check(/talerz na plecach/.test($('#d-top .ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi „talerz na plecach”');
+    $('#d-top .d-load .ses-load-b[data-w="0"]').click();
+    await waitFor(() => $('#picker-detail').dataset.anim === 'pushup', 'powrót do pompki bez obciążenia');
+    // deski bokiem się nie dociąża – bez przełącznika
+    $('#plan-days [data-ex="side_plank"]').click();
+    await waitFor(() => /Deska bokiem/.test($('#pb-name')?.textContent ?? ''), 'deska bokiem');
+    check(!$('#d-top .d-load'), 'deska bokiem ma przełącznik obciążenia');
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

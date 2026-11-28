@@ -20,3 +20,11 @@ for (const e of EXERCISES) {
 }
 export const EXERCISE_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 for (const e of EXERCISES) if (CATALOG_BY_ID[e.id]) CATALOG_BY_ID[e.id].animated = e.id;
+
+// Warianty „z obciążeniem” ćwiczeń z masą ciała (przełącznik „Masa ciała / + Obciążenie”): jak dociążyć – pokazane na modelu.
+// Pompki: talerz leżący na górnej części pleców. Przysiad: hantel trzymany oburącz przy klatce (ruch jak w goblet squat).
+const pushupW = { ...pushup, id: 'pushup_weighted', name: 'Pompka z obciążeniem',
+  pose: (d, params) => { const p = pushup.pose(d, params); return { ...p, props: { ...p.props, backPlate: true } }; } };
+export const WEIGHTED = { pushup: pushupW, squat: EXERCISE_BY_ID.goblet_squat };
+// lista do testu fizyki (tools/sheet.html): warianty, które nie są osobnymi ćwiczeniami
+export const EXTRA_CHECKED = [pushupW];
