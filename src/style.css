@@ -596,3 +596,9 @@ body.guest .guest-bar { display: block; }
 .ses-rstep { width: 38px; height: 38px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font-size: 18px; cursor: pointer; touch-action: manipulation; }
 .ses-rstep:active { background: rgba(79,179,255,.2); border-color: var(--accent); }
 .ses-set.done .ses-amtbox input { width: 52px; }
+
+/* pominięte w treningu dnia ćwiczenia z planu – do przywrócenia */
+.ses-removed { margin: 4px 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--border); display: flex; flex-direction: column; gap: 6px; }
+.ses-rm-row { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.ses-rm-row s { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ses-rm-row .ses-restore { margin-left: auto; flex: none; }

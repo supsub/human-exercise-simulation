@@ -20,10 +20,12 @@ let lastLayout = '';  // animacja „wypełniania” kafelków tylko przy zmiani
 
 export const calendarDay = () => day;
 
-// Podsumowanie dnia z zapisem treningu: co faktycznie zrobiono w porównaniu z planem (szablonem treningu).
+// Podsumowanie dnia z zapisem treningu: co faktycznie zrobiono w porównaniu z planem z TAMTEGO dnia (ses.planned).
 // Usunięte serie i ćwiczenia są jawnie przekreślone, dodane spoza planu – oznaczone.
+// Historia się nie zmienia: późniejsza zmiana treningu w planie nie wpływa na podsumowania minionych dni.
+// Starsze zapisy (sprzed zapamiętywania planu) pokazują tylko to, co zrobiono – bez porównania.
 function sessionSummary(ses, ctx) {
-  const tpl = ses.workoutId && ctx.workout(ses.workoutId), planned = tpl?.items ?? [];
+  const planned = ses.planned ?? (ses.skipped ? [] : ses.items.map((it) => ({ exId: it.exId, sets: it.sets.length })));
   const setChip = (ex, x) => `<span class="sset${x.done ? ' ok' : ''}">${fmtAmount(ex, x.reps ?? '–')}${x.kg ? ` × ${x.kg} kg` : ''}${x.done ? ' ✓' : ''}</span>`;
   const rows = [];
   for (const it of planned) {

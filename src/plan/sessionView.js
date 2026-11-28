@@ -1,7 +1,7 @@
 // Trening (zapis dnia): kopia szablonu z planu, potem żyje własnym życiem – w tym dniu można usuwać i dodawać
 // ćwiczenia, zmieniać liczbę serii, ilość (powtórzenia / sekundy) i ciężar, odhaczać wykonane serie.
 // Plan jest tylko podpowiedzią; zapis to to, co się naprawdę wydarzyło.
-// Sesja: { id, date: 'RRRR-MM-DD', planId, workoutId, name, items: [{ exId, sets: [{ reps, kg, done }] }], finished, upd }
+// Sesja: { id, date: 'RRRR-MM-DD', planId, workoutId, name, items: [{ exId, sets: [{ reps, kg, done }] }], planned: [{ exId, sets, reps }], finished, upd }
 import { parseDate } from './analysis.js';
 import { CATALOG_BY_ID, isTime, loadOf, addLoadHint, defaultAmount, amountRange, fmtAmount } from './catalog.js';
 
@@ -27,6 +27,8 @@ export const newSet = (ex, sessions, iso, reps, j) => ({ reps: reps ?? defaultAm
 export function sessionFromWorkout(w, plan, iso, sessions) {
   return {
     id: newId(), date: iso, planId: plan?.id ?? null, workoutId: w?.id ?? null, name: w?.name ?? 'Trening', finished: false, upd: Date.now(),
+    // plan treningu z dnia zapisu (do podsumowania „co zmieniono względem planu”) – późniejsze zmiany planu nie zmieniają historii
+    planned: (w?.items ?? []).filter((it) => CATALOG_BY_ID[it.exId]).map(({ exId, sets, reps }) => ({ exId, sets, reps })),
     items: (w?.items ?? []).filter((it) => CATALOG_BY_ID[it.exId]).map((it) => ({
       exId: it.exId, sets: Array.from({ length: it.sets }, (_, j) => newSet(CATALOG_BY_ID[it.exId], sessions, iso, it.reps, j)) })),
   };
@@ -54,6 +56,8 @@ export function lastLabel(ex, sessions, iso) {
   return `Poprzednio (${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}): ${setsLabel(ex, done.length ? done : it.sets)}`;
 }
 export const sessionStats = (s) => { const all = s.items.flatMap((it) => it.sets); return { done: all.filter((x) => x.done).length, total: all.length }; };
+// ćwiczenia z planu tamtego dnia, których nie ma w zapisie (usunięte „✕”) – można je przywrócić
+const removedPlanned = (s) => (s.planned ?? []).filter((p) => CATALOG_BY_ID[p.exId] && !s.items.some((it) => it.exId === p.exId));
 // stan ćwiczenia w treningu: 'done' (wszystkie serie), 'started' (część), 'todo' (żadna)
 export const itemState = (it) => { const d = it.sets.filter((x) => x.done).length; return d && d === it.sets.length ? 'done' : d ? 'started' : 'todo'; };
 // ćwiczenie z masą ciała ma pola na ciężar tylko po włączeniu „+ Obciążenie” (albo gdy ciężar już wpisano)
@@ -102,6 +106,9 @@ export function renderSession(el, ctx) {
         ${(() => { const l = lastLabel(ex, ctx.sessions, s.date); return l ? `<div class="muted small ses-last" title="Co było przy tym ćwiczeniu na poprzednim treningu">${esc(l)}</div>` : ''; })()}` : ''}
       </div>`;
     }).join('') || '<div class="muted">Brak ćwiczeń – dodaj, co dziś robisz.</div>'}
+    ${(() => { const rm = removedPlanned(s); return rm.length ? `<div class="ses-removed"><div class="muted small">Pominięte w tym treningu:</div>
+      ${rm.map((p) => `<div class="ses-rm-row" data-ex="${p.exId}"><s>${esc(CATALOG_BY_ID[p.exId].name)}</s><span class="muted small">${serie(p.sets)}</span>
+        <button class="chip ses-restore" title="Przywróć to ćwiczenie do treningu">↺ Przywróć</button></div>`).join('')}</div>` : ''; })()}
     <button class="add-ex ses-add">+ Dodaj ćwiczenie</button>
     <div class="ses-foot"><button class="primary ses-finish">${s.finished ? 'Wznów trening' : 'Zakończ trening'}</button>
       <button class="link ses-remove">Usuń zapis</button></div>`;
@@ -110,6 +117,15 @@ export function renderSession(el, ctx) {
   const show = (i) => { open.i = i; renderSession(el, ctx); const ex = i !== null && CATALOG_BY_ID[s.items[i]?.exId]; if (ex) ctx.onOpenExercise(ex); };
   el.querySelector('.ses-back').onclick = ctx.onClose;
   el.querySelector('.ses-add').onclick = () => { open.i = s.items.length; ctx.onAdd(); };
+  el.querySelectorAll('.ses-restore').forEach((b) => { b.onclick = () => {
+    const p = s.planned.find((x) => x.exId === b.closest('.ses-rm-row').dataset.ex), ex = CATALOG_BY_ID[p.exId];
+    // wraca na swoje miejsce z planu: przed pierwsze ćwiczenie, które w planie było po nim
+    const order = s.planned.map((x) => x.exId), mine = order.indexOf(p.exId);
+    let at = s.items.findIndex((it) => order.indexOf(it.exId) > mine);
+    if (at < 0) at = s.items.length;
+    s.items.splice(at, 0, { exId: p.exId, sets: Array.from({ length: p.sets }, (_, j) => newSet(ex, ctx.sessions, s.date, p.reps, j)) });
+    open.i = at; change(); ctx.onOpenExercise(ex);
+  }; });
   el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; change(); };
   el.querySelector('.ses-remove').onclick = () => { if (confirm(`Usunąć zapis treningu z dnia ${dateLabel(s.date)}?`)) ctx.onDelete(); };
   el.querySelectorAll('.ses-ex').forEach((box) => {
