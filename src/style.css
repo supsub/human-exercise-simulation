@@ -573,3 +573,15 @@ body.guest .guest-bar { display: block; }
 .alt-eq { color: #f0c04a; }
 .alt-swap { flex: none; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); background: rgba(79,179,255,.15); color: var(--text); font-weight: 600; cursor: pointer; }
 .ses-alt { font-size: 16px; }
+
+/* Trening przeniesiony na inny dzień: spokojnie, bez czerwieni */
+.cal-d.moved { background: rgba(255,255,255,.015); border-style: dashed; }
+.cal-d.moved .wbadge { opacity: .35; }
+.cal-d .cal-mark.mv { color: var(--accent); font-size: 11px; font-weight: 700; }
+.cal-d.moved-in { box-shadow: inset 0 0 0 1px rgba(79,179,255,.45); }
+.cal-ses.moved, .cal-moved-in { color: var(--muted); }
+.cal-moved-in { font-size: 13px; margin-bottom: 4px; }
+.cal-move { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(79,179,255,.06); border: 1px solid rgba(79,179,255,.3); }
+.cal-move-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.cal-move-cancel { align-self: flex-start; }
+.move-chip { color: var(--muted); }

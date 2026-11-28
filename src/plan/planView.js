@@ -61,7 +61,11 @@ function periods() {
 const PLAN_COLORS = ['#8b7cff', '#ff9f5a', '#3fd0a0', '#ff6fb0', '#e8c547', '#5ec3f2', '#b7d65a', '#c98a6b'];
 const planColor = (id) => PLAN_COLORS[Math.max(0, store.plans.findIndex((p) => p.id === id)) % PLAN_COLORS.length];
 const activeOn = (iso) => periods().filter((x) => x.from <= iso).at(-1) ?? null;
+// przeniesienie treningu: wpis w zapisach dnia źródłowego { date: skąd, movedTo: dokąd, workoutId, items: [] }
+const moveInto = (iso) => (store.sessions ?? []).find((x) => x.movedTo === iso) ?? null;
 function plannedFor(date) {
+  const mv = moveInto(isoDate(date));
+  if (mv) return mv.workoutId;
   const act = activeOn(isoDate(date));
   if (!act) return null;
   return plannedOn(act.plan, buildSchedule(act.plan, store.workouts), date, isoDate(mondayOf(parseDate(act.from))));   // cykl od tygodnia startu okresu
@@ -237,6 +241,13 @@ function render() {
       onSkip: (iso, wid) => {   // „nie trenowałem”: wpis w historii bez ćwiczeń (synchronizuje się jak trening)
         const q = sessionFromWorkout(workout(wid), activeOn(iso)?.plan ?? p, iso, []);
         q.items = []; q.skipped = true; q.finished = false;
+        (store.sessions ??= []).push(q);
+        render();
+      },
+      moveInto,
+      onMove: (from, wid, to) => {   // trening przeniesiony na inny dzień: tam jest do zrobienia, tu – spokojna adnotacja (nie „pominięty”)
+        const q = sessionFromWorkout(workout(wid), activeOn(from)?.plan ?? p, from, []);
+        q.items = []; q.finished = false; q.movedTo = to;
         (store.sessions ??= []).push(q);
         render();
       },

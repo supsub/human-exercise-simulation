@@ -311,6 +311,33 @@ const tests = {
     check(data().workouts[0].items[0].exId === 'bench', 'zamiana w treningu dnia zmieniła plan');
     await waitFor(() => /hantli/.test($('.ses-ex').textContent), 'trening dnia pokazuje zamiennik');
   },
+  async 'przeniesienie treningu na inny dzień: tam do zrobienia, tu spokojne „przeniesiony”, cofnięcie'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], now = new Date(), wd = ALL[(now.getDay() + 6) % 7];
+    const yest = isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)), today = isoOf(now);
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 1, variants: ['gw'], days: [wd] }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading'), 'start');
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', isoOf(new Date(Date.now() - 14 * 864e5)));
+    $(`.cal-d[data-iso="${today}"]`).click();
+    await waitFor(() => $('.cal-move'), 'przycisk „Przenieś na inny dzień”');
+    $('.cal-move').click();
+    await waitFor(() => $(`.cal-move-to[data-iso="${yest}"]`), 'wczoraj na liście wolnych dni');
+    check(/wczoraj/.test($(`.cal-move-to[data-iso="${yest}"]`).textContent), 'dzień bez „wczoraj”');
+    $(`.cal-move-to[data-iso="${yest}"]`).click();
+    await waitFor(() => data()?.sessions?.some((x) => x.date === today && x.movedTo === yest), 'zapis przeniesienia');
+    await waitFor(() => /Przeniesiony z/.test($('.cal-moved-in')?.textContent ?? ''), 'wczoraj: „Przeniesiony z: dziś”');
+    check($(`.cal-d[data-iso="${yest}"] .wbadge`) && $(`.cal-d[data-iso="${yest}"]`).classList.contains('moved-in'), 'kafelek wczoraj bez przeniesionego treningu');
+    check($(`.cal-d[data-iso="${today}"]`)?.classList.contains('moved') && !$(`.cal-d[data-iso="${today}"]`).classList.contains('skipped'), 'dziś nie oznaczone spokojnie jako przeniesione');
+    $('.cal-quick').click();
+    await waitFor(() => data().sessions.some((x) => x.date === yest && x.finished), 'przeniesiony trening oznaczony jako wykonany');
+    $(`.cal-d[data-iso="${today}"]`) ? $(`.cal-d[data-iso="${today}"]`).click() : $('.cal-today').click();
+    await waitFor(() => /Przeniesiony na/.test($('.cal-ses.moved')?.textContent ?? ''), 'dziś: „Przeniesiony na wczoraj”');
+    check(!$('.cal-start') && !$('.cal-skip'), 'przeniesiony dzień dalej proponuje trening');
+    $('.cal-undo').click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'cofnięcie: dziś znowu trening z planu');
+    check(data().sessions.some((x) => x.date === yest && x.finished), 'cofnięcie przeniesienia usunęło wykonany trening');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({
