@@ -10,7 +10,6 @@
 // przesuwa się po drążku (test sprawdza też to). Wolne dłonie zwisają naturalnie: wnętrzem do ud.
 export const GRIPS = {
   pushup: { expect: 'przód/środek' },                            // dłonie płasko na podłodze, palce do przodu
-  pushup_weighted: { expect: 'przód/środek' },                   // jak pompka (talerz na plecach)
   squat: { expect: 'środek/przód', pron: 90 },                   // bez sztangi: ręce w przód dla równowagi
   curl: { expect: 'przód/zewn' },                                // podchwyt
   bench: { expect: 'stopy/środek' },
@@ -59,6 +58,10 @@ export const GRIPS = {
   crunch: { expect: '*' },
   leg_raise: { expect: 'przód/środek', pron: 180 },              // zwis nachwytem
   farmer: { expect: 'środek/przód' },
+  // warianty z obciążeniem (index.js): chwyt jak w ćwiczeniu bazowym; wspięcia – hantle jak u farmera, talerz przy klatce – dłonie na brzegach
+  pushup_weighted: { expect: 'przód/środek' }, plank_weighted: { expect: '*' }, dips_weighted: { expect: 'środek/przód' },
+  pullup_weighted: { expect: 'przód/środek' }, calf_raise_weighted: { expect: 'środek/przód' },
+  crunch_weighted: { expect: '*' }, back_ext_weighted: { expect: '*' },
 };
 
 // Porównanie z wynikiem physics.handOrientation

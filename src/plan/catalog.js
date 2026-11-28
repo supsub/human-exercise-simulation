@@ -188,12 +188,13 @@ export const amountRange = (ex) => (isTime(ex) ? { min: 5, max: 600, step: 5 } :
 export const fmtAmount = (ex, n) => (isTime(ex) ? `${n} s` : ex?.repsLabel ? `${n} ${ex.repsLabel}` : `${n}`);
 export const fmtSets = (ex, it) => `${it.sets} × ${fmtAmount(ex, it.reps)}`;
 // obciążenie (do zapisu treningu): 'kg' – ciężar zewnętrzny, 'body' – masa ciała (opcjonalnie dociążenie), 'none' – bez ciężaru
-// bez przełącznika „+ Obciążenie” – tych ćwiczeń praktycznie się nie dociąża (guma, deska bokiem, unoszenie nóg w zwisie)
-const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise']);
+// bez przełącznika „+ Obciążenie” – tych ćwiczeń praktycznie się nie dociąża (guma, deska bokiem, unoszenie nóg w zwisie,
+// unoszenie palców stóp – to wymaga specjalnego przyrządu)
+const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise']);
 export const loadOf = (ex) => ex?.load ?? (NO_LOAD.has(ex?.id) ? 'none' : ['masa ciała', 'guma', 'drążek', 'poręcze', 'ławka'].includes(ex?.equipment) ? 'body' : 'kg');
 // jak dociążyć ćwiczenie z masą ciała – podpowiedź przy przełączniku „+ Obciążenie”
 const ADD_LOAD = { pushup: 'talerz na plecach', dips: 'pas z obciążeniem', pullup: 'pas z obciążeniem', back_ext: 'talerz trzymany przy klatce',
-  squat: 'hantel trzymany oburącz przy klatce', calf_raise: 'hantle w dłoniach', tib_raise: 'ciężarek na stopach', plank: 'talerz na plecach',
+  squat: 'hantel trzymany oburącz przy klatce', calf_raise: 'hantle w dłoniach', plank: 'talerz na plecach',
   crunch: 'talerz trzymany przy klatce' };
 export const addLoadHint = (ex) => ADD_LOAD[ex?.id] ?? 'dodatkowy ciężar';
 

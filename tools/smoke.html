@@ -385,6 +385,10 @@ const tests = {
     check(/talerz na plecach/.test($('#d-top .ses-load-hint')?.textContent ?? ''), 'brak podpowiedzi „talerz na plecach”');
     $('#d-top .d-load .ses-load-b[data-w="0"]').click();
     await waitFor(() => $('#picker-detail').dataset.anim === 'pushup', 'powrót do pompki bez obciążenia');
+    // każde ćwiczenie z przełącznikiem obciążenia ma na modelu wariant z obciążeniem
+    const cat = await import('../src/plan/catalog.js'), exs = await import('../src/exercises/index.js');
+    const missing = cat.CATALOG.filter((e) => cat.loadOf(e) === 'body' && e.animated && !exs.WEIGHTED[e.id]).map((e) => e.id);
+    check(!missing.length, `brak wariantu z obciążeniem na modelu: ${missing.join(', ')}`);
     // deski bokiem się nie dociąża – bez przełącznika
     $('#plan-days [data-ex="side_plank"]').click();
     await waitFor(() => /Deska bokiem/.test($('#pb-name')?.textContent ?? ''), 'deska bokiem');

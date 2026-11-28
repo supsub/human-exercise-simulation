@@ -3,6 +3,7 @@ import { DIMS } from './dims.js';
 import { MUSCLES } from './muscles.js';
 import { buildOrganic } from './bodyOrganic.js';
 import { getSex } from './sex.js';
+import { depthIn } from './physics.js';
 
 // Stylizowany manekin: hierarchia grup = szkielet (stawy obracają się wokół osi X),
 // segmenty ciała to kapsuły/elipsoidy, a mięśnie to osobne bryły na powierzchni,
@@ -516,7 +517,7 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
     if (_u.lengthSq() < 0.5) _u.set(1, 0, 0);
     return cyl(_l.copy(_c).addScaledVector(_u, len / 2), _r.copy(_c).addScaledVector(_u, -len / 2), r, mat);
   }
-  const gobletShape = { base: null, r: 0 }, plateShape = { c: null, n: null }, padShape = [], backPlateShape = { c: null, n: null, r: 0 };   // padShape: poduszki maszyny [{ a, b, r }] – test fizyki
+  const gobletShape = { base: null, r: 0 }, plateShape = { c: null, n: null }, padShape = [], bodyPlates = [];   // bodyPlates: talerze obciążenia przy ciele [{ c, n, r, label }] – test fizyki   // padShape: poduszki maszyny [{ a, b, r }] – test fizyki
   function updateWorldProps(props = {}) {
     if (!worldProps.parent && root.parent) root.parent.add(worldProps);
     used = 0;
@@ -580,15 +581,45 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
       plateShape.c = c.clone(); plateShape.n = n.clone();
       cyl(c.clone().addScaledVector(n, 0.002), c.clone().addScaledVector(n, 0.042), 0.32, plateMat);
     }
-    if (props.backPlate) {
-      // talerz obciążenia leżący płasko na górnej części pleców (pompki z obciążeniem): środek na wysokości łopatek,
-      // 3 mm nad najwyżej wystającymi mięśniami pleców (−12,4 cm od osi tułowia), normalna = „w górę pleców” (−Z tułowia)
-      const t = joints.lumbar.matrixWorld;
-      const c = new THREE.Vector3(0, 0.32, -0.127).applyMatrix4(t);
-      const e = t.elements, n = new THREE.Vector3(-e[8], -e[9], -e[10]).normalize();
-      backPlateShape.c = c.clone(); backPlateShape.n = n.clone(); backPlateShape.r = 0.15;
-      cyl(c.clone(), c.clone().addScaledVector(n, 0.035), 0.15, plateMat);
-      cyl(c.clone().addScaledVector(n, 0.034), c.clone().addScaledVector(n, 0.037), 0.03, metal);   // piasta
+    // talerze obciążenia przy ciele (warianty „z obciążeniem” ćwiczeń z masą ciała); c = środek spodu talerza, n = na zewnątrz
+    bodyPlates.length = 0;
+    const plateOn = (frame, local, nLocal, r, h, label) => {
+      const t = frame.matrixWorld;
+      const c = new THREE.Vector3(...local).applyMatrix4(t);
+      const n = new THREE.Vector3(...nLocal).transformDirection(t);
+      bodyPlates.push({ c: c.clone(), n: n.clone(), r, label });
+      cyl(c.clone(), c.clone().addScaledVector(n, h), r, plateMat);
+      cyl(c.clone().addScaledVector(n, h - 0.001), c.clone().addScaledVector(n, h + 0.002), 0.03, metal);   // piasta
+      return { c, n };
+    };
+    // na plecach (pompki, deska): na wysokości łopatek, 3 mm nad najwyżej wystającymi mięśniami pleców (−12,4 cm od osi tułowia)
+    if (props.backPlate) plateOn(joints.lumbar, [0, 0.32, -0.127], [0, 0, -1], 0.15, 0.035, 'na plecach');
+    // przy klatce (spięcia, wyprosty): tuż przed klatką (do 14,9 cm od osi u obu sylwetek), dłonie trzymają brzegi
+    if (props.chestPlate) plateOn(joints.lumbar, [0, 0.24, 0.153], [0, 0, 1], 0.12, 0.03, 'przy klatce');
+    // pas z talerzem (dipy, podciąganie): talerz zwisa pionowo na łańcuchach z przodu pasa; gdy trafia na uda / golenie –
+    // opiera się o nie (odsuwamy go w przód, aż nie wchodzi w nogi, z zapasem na mięśnie)
+    if (props.beltPlate) {
+      const t = root.matrixWorld, e = t.elements;
+      const fwd = new THREE.Vector3(e[8], 0, e[10]); if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, 1); fwd.normalize();
+      const belt = new THREE.Vector3(0, 0.0, 0.11).applyMatrix4(t);
+      const hang = 0.32, r = 0.1, h = 0.025;
+      const c = belt.clone().add(new THREE.Vector3(0, -hang, 0));
+      const legs = colliders.filter((k) => /^(thigh|shin)/.test(k.part));
+      const up = new THREE.Vector3(0, 1, 0), side = new THREE.Vector3().crossVectors(up, fwd);
+      const ring = (cc) => { const pts = [cc.clone()]; for (let k = 0; k < 16; k++) pts.push(cc.clone().addScaledVector(side, Math.cos(k * Math.PI / 8) * (r - 0.005)).addScaledVector(up, Math.sin(k * Math.PI / 8) * (r - 0.005))); return pts; };
+      for (let step = 0; step < 40; step++) {
+        const deep = Math.max(...ring(c).flatMap((p) => legs.map((k) => depthIn(k, p) + 0.02)));
+        if (deep <= 0) break;
+        c.addScaledVector(fwd, Math.min(0.02, deep + 0.002));
+      }
+      bodyPlates.push({ c: c.clone(), n: fwd.clone(), r, label: 'na pasie' });
+      cyl(c.clone(), c.clone().addScaledVector(fwd, h), r, plateMat);
+      cyl(c.clone().addScaledVector(fwd, h - 0.001), c.clone().addScaledVector(fwd, h + 0.002), 0.03, metal);
+      const hole = c.clone().addScaledVector(fwd, h / 2).addScaledVector(up, 0.07);
+      for (const sx of [1, -1]) cyl(new THREE.Vector3(sx * 0.11, 0.0, 0.1).applyMatrix4(t), hole, 0.006, metal);
+      const ringPts = [];
+      for (let k = 0; k <= 12; k++) { const a = (k / 12) * Math.PI * 2; ringPts.push(new THREE.Vector3(Math.sin(a) * 0.165, 0.02, Math.cos(a) * 0.115).applyMatrix4(t)); }
+      for (let k = 0; k < 12; k++) cyl(ringPts[k], ringPts[k + 1], 0.012, plateMat);
     }
     if (props.pads) {
       // Maszyna do odwodzenia / przywodzenia: poduszki na dźwigniach przy kolanach (side 'out' – po zewnętrznej,
@@ -742,6 +773,6 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   }
   setSex(sex);
 
-  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, backPlateShape, materials,
+  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, bodyPlates, materials,
     get muscleMeshes() { return muscleMeshes; }, get sex() { return currentSex; }, setSex, nose, faceParts, setPose, setBreath, setMouth, setMouthOnFace, mouthWorld, resolvePose };
 }

@@ -10,7 +10,7 @@ import * as THREE from 'three';
 const _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 // Głębokość wniknięcia punktu w bryłę (> 0 = w środku), w metrach (dla elipsoidy – przybliżenie)
-function depthIn(c, world) {
+export function depthIn(c, world) {
   _inv.copy(c.mesh.matrixWorld).invert();
   _p.copy(world).applyMatrix4(_inv);
   if (c.kind === 'ell') {
@@ -178,15 +178,15 @@ export function checkPose(body, pose, tol = 0.012) {
       if (Math.abs(d) > 0.01) issues.push({ what: d > 0 ? `stopa ${S} wchodzi w płytę suwnicy` : `stopa ${S} odstaje od płyty suwnicy`, part: 'foot' + S, depth: Math.abs(d) });
     }
   }
-  // talerz na plecach (pompki z obciążeniem): spód talerza nie wchodzi w ciało (środek i pierścienie co 5 cm)
-  if (props.backPlate && body.backPlateShape?.c) {
-    const { c, n, r } = body.backPlateShape;
-    const u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? _a.set(0, 1, 0) : _a.set(1, 0, 0)).normalize(), v = new THREE.Vector3().crossVectors(n, u);
+  // talerze obciążenia przy ciele (na plecach / przy klatce / na pasie): spód talerza nie wchodzi w ciało
+  // (środek i pierścienie; dłonie i przedramiona mogą go dotykać – trzymają go), talerz nie wchodzi w podłogę
+  for (const { c, n, r, label } of body.bodyPlates ?? []) {
+    const u = new THREE.Vector3().crossVectors(n, Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), v = new THREE.Vector3().crossVectors(n, u);
     const pts = [c.clone()];
     for (const rr of [0.05, 0.1, r - 0.005]) for (let k = 0; k < 16; k++) pts.push(c.clone().addScaledVector(u, Math.cos(k * Math.PI / 8) * rr).addScaledVector(v, Math.sin(k * Math.PI / 8) * rr));
-    const w = deepest(body, pts, () => false, 0.005);
-    if (w && w.depth > tol) issues.push({ what: `talerz na plecach wchodzi w ${partName(w.part)}`, ...w });
-    for (const p of pts) if (p.y < 0.01) { issues.push({ what: 'talerz na plecach w podłodze', part: 'floor', depth: 0.01 - p.y }); break; }
+    const w = deepest(body, pts, (p) => /^forearm/.test(p), 0.005);
+    if (w && w.depth > tol) issues.push({ what: `talerz ${label} wchodzi w ${partName(w.part)}`, ...w });
+    for (const p of pts) if (p.y < 0.01) { issues.push({ what: `talerz ${label} w podłodze`, part: 'floor', depth: 0.01 - p.y }); break; }
   }
   // hantle: uchwyt i oba talerze
   for (const [i, d] of body.dumbbells.entries()) {
