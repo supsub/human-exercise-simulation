@@ -63,7 +63,7 @@ const firstOpen = (s) => { const i = s.items.findIndex((it) => itemState(it) !==
 // rozwinięte jest najwyżej jedno ćwiczenie (akordeon); pamiętamy je per trening między odświeżeniami widoku
 let open = { sid: null, i: null };
 
-// ctx: { s, sessions (wszystkie – do „ostatnio”), badge(workoutId), selectedExId, onChange(), onClose(), onAdd(), onOpenExercise(ex) – pokaż na modelu 3D, onDelete() }
+// ctx: { s, sessions (wszystkie – do „ostatnio”), badge(workoutId), selectedExId, onChange(), onClose(), onAdd(), onOpenExercise(ex) – pokaż na modelu 3D, onAlternatives(ex) – zamienniki, onDelete() }
 export function renderSession(el, ctx) {
   const { s } = ctx, st = sessionStats(s);
   if (open.sid !== s.id) open = { sid: s.id, i: firstOpen(s) };
@@ -81,7 +81,7 @@ export function renderSession(el, ctx) {
           <span class="ses-dot" title="${STATE_LABEL[state]}">${state === 'done' ? '✓' : ''}</span>
           <span class="ses-title2"><span class="ses-name">${esc(ex.name)}</span>${isOpen ? '' : `<span class="muted small ses-brief">${esc(brief)}</span>`}</span>
           <span class="ses-count">${d}/${it.sets.length}</span>
-          ${isOpen ? '<button class="icon ses-del" title="Usuń z tego treningu">✕</button>' : '<span class="ses-chev">▾</span>'}</div>
+          ${isOpen ? '<button class="icon ses-alt" title="Zamienniki – inne ćwiczenia na te same mięśnie">⇄</button><button class="icon ses-del" title="Usuń z tego treningu">✕</button>' : '<span class="ses-chev">▾</span>'}</div>
         ${isOpen && load === 'body' ? `<div class="ses-load" role="group" aria-label="Obciążenie">
           <button class="ses-load-b${weighted(ex, it) ? '' : ' on'}" data-w="0">Masa ciała</button>
           <button class="ses-load-b${weighted(ex, it) ? ' on' : ''}" data-w="1">+ Obciążenie</button>
@@ -115,10 +115,11 @@ export function renderSession(el, ctx) {
   el.querySelectorAll('.ses-ex').forEach((box) => {
     const i = +box.dataset.i, it = s.items[i], ex = CATALOG_BY_ID[it.exId];
     // nagłówek: rozwiń to ćwiczenie (poprzednie się zwija) albo zwiń rozwinięte
-    box.querySelector('.ses-ex-head').onclick = (e) => { if (!e.target.closest('.ses-del')) show(open.i === i ? null : i); };
+    box.querySelector('.ses-ex-head').onclick = (e) => { if (!e.target.closest('.ses-del, .ses-alt')) show(open.i === i ? null : i); };
     if (open.i !== i) return;
     // stuknięcie rozwiniętej karty (poza polami i przyciskami) – model pokazuje to ćwiczenie
     box.onclick = (e) => { if (!e.target.closest('input, button, .ses-ex-head')) ctx.onOpenExercise(ex); };
+    box.querySelector('.ses-alt').onclick = () => ctx.onAlternatives?.(ex);
     box.querySelector('.ses-del').onclick = () => { s.items.splice(i, 1); open.i = firstOpen(s); change(); };
     box.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => {
       const on = b.dataset.w === '1'; if (on === weighted(ex, it)) return;

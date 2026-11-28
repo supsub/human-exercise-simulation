@@ -196,3 +196,13 @@ const ADD_LOAD = { pushup: 'talerz na plecach', dips: 'pas z obciążeniem', pul
   squat: 'hantle w dłoniach', calf_raise: 'hantle w dłoniach', tib_raise: 'ciężarek na stopach', plank: 'talerz na plecach',
   crunch: 'talerz trzymany przy klatce' };
 export const addLoadHint = (ex) => ADD_LOAD[ex?.id] ?? 'dodatkowy ciężar';
+
+// Zamienniki: ćwiczenia angażujące te same mięśnie (podobieństwo kosinusowe wektorów udziału mięśni).
+// Zwraca [{ ex, sim }] od najbardziej podobnego; pomija ćwiczenia, które z tym nie mają wiele wspólnego.
+export function alternatives(ex, n = 6) {
+  const norm = (m) => Math.sqrt(Object.values(m).reduce((a, v) => a + v * v, 0)) || 1;
+  const a = ex.muscles, na = norm(a);
+  return CATALOG.filter((x) => x.id !== ex.id)
+    .map((x) => ({ ex: x, sim: Object.entries(x.muscles).reduce((s, [k, v]) => s + v * (a[k] ?? 0), 0) / (na * norm(x.muscles)) }))
+    .filter((x) => x.sim >= 0.6).sort((p, q) => q.sim - p.sim).slice(0, n);
+}

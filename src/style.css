@@ -559,3 +559,17 @@ body.guest .guest-bar { display: block; }
 .cal-items li[data-ex] { cursor: pointer; border-radius: 6px; transition: background .12s; }
 .cal-items li[data-ex]:hover { background: rgba(255,255,255,.05); }
 .cal-items li[data-ex].cur { background: rgba(79,179,255,.12); box-shadow: inset 3px 0 0 var(--accent); padding-left: 6px; }
+
+/* Zamienniki ćwiczenia */
+.alt-toggle { display: block; width: 100%; text-align: left; margin: 8px 0 4px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--text); font-size: 14px; cursor: pointer; }
+.alt-toggle.on { border-color: var(--accent); background: rgba(79,179,255,.1); }
+.d-alts { margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.alt-head { margin-bottom: 2px; }
+.alt-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.03); cursor: pointer; }
+.alt-row:hover { background: rgba(255,255,255,.06); }
+.alt-row.cur { border-color: var(--accent); background: rgba(79,179,255,.1); }
+.alt-back { align-self: flex-start; }
+.alt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.alt-eq { color: #f0c04a; }
+.alt-swap { flex: none; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); background: rgba(79,179,255,.15); color: var(--text); font-weight: 600; cursor: pointer; }
+.ses-alt { font-size: 16px; }

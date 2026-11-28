@@ -280,6 +280,37 @@ const tests = {
     check(kgs === '50,55,60,60', `ciężary nie z ostatniego treningu seria po serii (są ${kgs})`);
     check(/Poprzednio \(\d+ \S+\): 3 serie po 8 powt\.: 50 \/ 55 \/ 60 kg/.test($('.ses-last')?.textContent ?? ''), `brak „Poprzednio (data): …” (${$('.ses-last')?.textContent})`);
   },
+  async 'zamienniki: ćwiczenia na te same mięśnie, podgląd i „Zamień” w planie i w treningu dnia'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'leg_press', sets: 3, reps: 10 }] }], currentId: 'g1' })));
+    await waitFor(() => $('#plan-days [data-ex="leg_press"]'), 'plan');
+    // plan: suwnica → zamienniki → podgląd przysiadu → „Zamień” w treningu planu
+    $('#plan-days [data-ex="leg_press"]').click();
+    await waitFor(() => $('.alt-toggle'), 'przycisk „Zamienniki”');
+    $('.alt-toggle').click();
+    await waitFor(() => doc().querySelectorAll('#d-alts .alt-row').length >= 3, 'lista zamienników');
+    check(/Przysiad/.test($('#d-alts').textContent) && !/Wyciskanie/.test($('#d-alts').textContent), 'zamienniki suwnicy nie są na nogi');
+    $('#d-alts .alt-row[data-id="goblet_squat"]').click();
+    await waitFor(() => /Goblet/.test($('#pb-name')?.textContent ?? ''), 'podgląd zamiennika na modelu');
+    check($('#d-alts .alt-row.cur[data-id="goblet_squat"]') && $('.alt-back'), 'podgląd zamiennika zgubił listę');
+    $('#d-alts .alt-row[data-id="goblet_squat"] .alt-swap').click();
+    await waitFor(() => data()?.workouts[0].items[1].exId === 'goblet_squat', 'zamiana w treningu planu');
+    check(data().workouts[0].items[1].sets === 3, 'zamiana zmieniła liczbę serii');
+    // trening dnia: ⇄ przy wyciskaniu → „Zamień” podmienia tylko w tym dniu
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', isoOf(new Date(Date.now() - 7 * 864e5)));
+    $(`.cal-d[data-iso="${isoOf(new Date())}"]`).click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'przycisk „Zacznij trening”');
+    $('.cal-start').click();
+    await waitFor(() => $('.ses-ex.open .ses-alt'), 'przycisk ⇄ w treningu');
+    $('.ses-ex.open .ses-alt').click();
+    await waitFor(() => $('#d-alts .alt-row[data-id="db_bench"] .alt-swap'), 'zamienniki wyciskania w treningu dnia');
+    $('#d-alts .alt-row[data-id="db_bench"] .alt-swap').click();
+    await waitFor(() => data().sessions?.[0]?.items[0].exId === 'db_bench', 'zamiana w treningu dnia');
+    check(data().workouts[0].items[0].exId === 'bench', 'zamiana w treningu dnia zmieniła plan');
+    await waitFor(() => /hantli/.test($('.ses-ex').textContent), 'trening dnia pokazuje zamiennik');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({

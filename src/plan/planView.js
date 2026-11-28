@@ -5,9 +5,9 @@ import { roleOf } from '../exercises/common.js';
 import { EXERCISE_BY_ID } from '../exercises/index.js';
 import { createPlayer } from '../player.js';
 import { createFigure } from '../figure.js';
-import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets } from './catalog.js';
+import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf } from './catalog.js';
 import { renderCalendar } from './calendarView.js';
-import { renderSession, sessionFromWorkout, newSet, dateLabel } from './sessionView.js';
+import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel } from './sessionView.js';
 import { DAYS, isoDate, parseDate, mondayOf, plannedOn, buildSchedule, worse, analyzePlan, emptyPlan, emptyWorkout, exampleData, migrateV1, volumeStatus, OPTIMAL_WEEKLY, LETTERS, WORKOUT_COLORS } from './analysis.js';
 
 // Jedyny widok aplikacji: plan treningowy z modelem 3D.
@@ -28,7 +28,7 @@ const ui = {
   focus: $('plan-focus'), legend: $('plan-legend'), score: $('plan-score'), groups: $('plan-groups'), warnings: $('plan-warnings'), recs: $('plan-recs'),
   panel: $('picker'), panelTitle: $('picker-title'), panelClose: $('picker-close'),
   browse: $('picker-browse'), search: $('picker-search'), cats: $('picker-cats'), list: $('picker-list'),
-  detail: $('picker-detail'), dTop: $('d-top'), dInfo: $('d-info'), dTech: $('d-technique'), dMuscles: $('d-muscles'),
+  detail: $('picker-detail'), dTop: $('d-top'), dAlts: $('d-alts'), dInfo: $('d-info'), dTech: $('d-technique'), dMuscles: $('d-muscles'),
   exAction: $('ex-action'), bar: $('player-bar'), play: $('play'), speed: $('speed'), pbName: $('pb-name'), pbClose: $('pb-close'),
 };
 // Telefon: wybór ćwiczenia z planu nie zasłania planu – model ćwiczy, a opis / błędy / mięśnie
@@ -47,6 +47,8 @@ let browseMuscle = null;    // lista „ćwiczenia na mięsień” (kliknięty m
 let browseCat = null;
 let browseSession = null;   // lista ćwiczeń otwarta z zapisu treningu (dodawanie do tego dnia, nie do planu)
 let openSessionId = null;   // otwarty zapis treningu (w widoku kalendarza)
+let altsOpen = false;       // rozwinięta lista zamienników
+let altBase = null;         // ćwiczenie, dla którego szukamy zamienników (zostaje, gdy podglądamy zamiennik)
 // ---------- Okresy realizacji planów (kalendarz): store.active = [{ planId, from: 'RRRR-MM-DD' }] ----------
 function periods() {
   const list = [...(store.active ?? [])].sort((a, b) => (a.from < b.from ? -1 : 1));
@@ -206,6 +208,7 @@ function render() {
       onAdd: () => openBrowseSession(ses),
       selectedExId: selected?.ex.id ?? null,
       onOpenExercise: (ex) => { if (selected?.ex !== ex) selectExercise(ex, 'plan'); },
+      onAlternatives: (ex) => { selectExercise(ex, 'plan', { alts: true }); if (phone()) { showSection('info'); syncTabs(); } },
       onDelete: () => { store.sessions = store.sessions.filter((x) => x !== ses); openSessionId = null; render(); } });
     else renderCalendar(ui.calendar, { plannedFor, activeOn, periods: periods(), plans: store.plans, workout, allWorkouts: store.workouts, color, letter, planColor,
       onSetActive: setActive,
@@ -359,7 +362,7 @@ function renderWorkouts(p) {
       repsIn.onchange = () => { it.reps = clampInt(repsIn.value, amountRange(ex).min, amountRange(ex).max); render(); };
       row.querySelectorAll('input, .del').forEach((el) => el.addEventListener('click', (e) => e.stopPropagation()));
       row.querySelector('.del').onclick = (e) => { e.stopPropagation(); w.items.splice(idx, 1); render(); };
-      row.onclick = (e) => { e.stopPropagation(); selected?.ex === ex ? closePanel() : selectExercise(ex, 'plan'); };
+      row.onclick = (e) => { e.stopPropagation(); selected?.ex === ex ? closePanel() : selectExercise(ex, 'plan', { wid: w.id }); };
       list.appendChild(row);
     });
     const add = document.createElement('button');
@@ -591,16 +594,20 @@ function cameraFor(anim, pos = anim.cameraPosition) {
   return [pos.map((v, i) => tg[i] + (v - tg[i]) * 1.3), tg];
 }
 
-function selectExercise(ex, from, { t = null, mistake = null } = {}) {
+function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null } = {}) {
+  // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
+  if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
   const anim = ex.animated ? EXERCISE_BY_ID[ex.animated] : null;
   updateStressMarkers([], 0, 0);
-  selected = { ex, anim, from };
+  // wid: trening planu, z którego kliknięto ćwiczenie (cel „Zamień”); przy podglądzie zamiennika zostaje
+  selected = { ex, anim, from, wid: wid ?? (alts && alts !== true ? selected?.wid : alts === true && selected?.ex === ex ? selected.wid : null) ?? null };
   listHover = null;
   muscleHover = null;
   player.state.frozen = t !== null;
   player.setExercise(anim, t);
   // telefon + plan: plan zostaje na ekranie, szczegóły dopiero po kliknięciu przycisku na pasku
-  ui.panel.hidden = phone() && from === 'plan';
+  // (przy przeglądaniu zamienników arkusz zostaje otwarty – lista i „Zamień” pod ręką)
+  ui.panel.hidden = phone() && from === 'plan' && !alts;
   ui.browse.hidden = true;
   ui.detail.hidden = false;
   ui.detail.classList.toggle('from-plan', from === 'plan');
@@ -651,6 +658,7 @@ function renderDetailTop() {
     ${from === 'list' ? '<button class="link back">← wróć do listy</button>' : ''}
     <div class="d-title"><h2>${esc(ex.name)}</h2>
       <div class="muted small">${ex.category} · ${ex.equipment}${selected.anim ? '' : ' · bez animacji – model pokazuje mapę mięśni'}</div></div>
+    <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ Zamienniki <span class="muted">– te same mięśnie</span></button>
     <div class="d-add">
       ${focusId
         ? inWorkout(ex.id, focusId)
@@ -665,9 +673,52 @@ function renderDetailTop() {
     : here ? `<div class="ex-done">✓ W treningu <b>${esc(workout(focusId).name)}</b> · ${fmtSets(ex, here)}</div>`
     : `<div class="ex-impact">${impact}</div><button class="d-add-btn">+ Dodaj do: ${esc(workout(focusId).name)}</button>`;
   ui.dInfo.innerHTML = `<p class="d-text">${ex.how}</p><p class="d-tip">💡 ${ex.tip}</p>`;
+  renderAlternatives();
   ui.dTop.querySelector('.back')?.addEventListener('click', backToList);
+  ui.dTop.querySelector('.alt-toggle').onclick = () => { altsOpen = !altsOpen; altBase = ex; renderDetailTop(); if (altsOpen) ui.dAlts.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   for (const b of [ui.dTop, ui.exAction]) b.querySelector('.d-add-btn')?.addEventListener('click', () => addToWorkout(ex, focusId));
   renderMuscleSummary();
+}
+
+// Zamienniki ćwiczenia: te same mięśnie, inny sprzęt / inny ruch (nuda, brak maszyny na siłowni).
+// „Zamień” podmienia ćwiczenie tam, skąd je oglądamy: w otwartym treningu dnia, inaczej w wybranym treningu planu.
+function replaceTarget(ex) {
+  const ses = view === 'calendar' ? openSession() : null;
+  const sit = ses?.items.find((it) => it.exId === ex.id);
+  if (sit) return { kind: 'session', ses, it: sit, label: 'ten trening', has: (id) => ses.items.some((x) => x.exId === id) };
+  const fid = [selected?.wid, view === 'plan' ? addTarget() : null].find((id) => id && inWorkout(ex.id, id)), wit = fid && inWorkout(ex.id, fid);
+  if (wit) return { kind: 'workout', it: wit, label: workout(fid).name, has: (id) => !!inWorkout(id, fid) };
+  return null;
+}
+function replaceExercise(ex, alt) {
+  const t = replaceTarget(ex); if (!t || t.has(alt.id)) return;
+  const sameUnit = measureOf(ex) === measureOf(alt);
+  if (t.kind === 'workout') { t.it.exId = alt.id; if (!sameUnit) t.it.reps = defaultAmount(alt); }
+  else {
+    t.it.exId = alt.id; delete t.it.weighted;
+    t.it.sets.forEach((x, j) => { if (!sameUnit) x.reps = defaultAmount(alt); x.kg = loadOf(alt) === 'none' ? null : lastKg(store.sessions, alt.id, t.ses.date, j); });
+    t.ses.upd = Date.now();
+  }
+  selectExercise(alt, selected.from, { wid: selected.wid });
+}
+function renderAlternatives() {
+  ui.dAlts.hidden = !altsOpen;
+  if (!altsOpen) { ui.dAlts.innerHTML = ''; return; }
+  const base = altBase ?? selected.ex, cur = selected.ex, t = replaceTarget(base);
+  const alts = alternatives(base);
+  ui.dAlts.innerHTML = `
+    <div class="muted small alt-head">Te same mięśnie co <b>${esc(base.name)}</b>. Stuknij, żeby zobaczyć na modelu${t ? `; „Zamień” podmienia ćwiczenie ${t.kind === 'session' ? 'tylko w tym dniu (plan bez zmian)' : `w treningu <b>${esc(t.label)}</b>`}` : ''}.</div>
+    ${cur !== base ? `<button class="link small alt-back">← wróć do: ${esc(base.name)}</button>` : ''}
+    ${alts.map(({ ex: a, sim }) => `<div class="alt-row${a === cur ? ' cur' : ''}" data-id="${a.id}">
+      <div class="alt-main"><b>${esc(a.name)}</b><span class="muted small">${sim >= 0.85 ? 'prawie te same mięśnie' : 'podobne mięśnie'} · ${esc(a.equipment)}${a.equipment !== base.equipment ? ' <span class="alt-eq">inny sprzęt</span>' : ''}</span></div>
+      ${t ? t.has(a.id) ? '<span class="muted small">już jest</span>' : '<button class="alt-swap">Zamień</button>' : ''}
+    </div>`).join('') || '<div class="muted small">Brak ćwiczeń o podobnym działaniu w katalogu.</div>'}`;
+  ui.dAlts.querySelector('.alt-back')?.addEventListener('click', () => selectExercise(base, selected.from, { alts: true }));
+  ui.dAlts.querySelectorAll('.alt-row').forEach((row) => {
+    const a = CATALOG_BY_ID[row.dataset.id];
+    row.onclick = (e) => { if (!e.target.closest('.alt-swap')) selectExercise(a, selected.from, { alts: base }); };
+    row.querySelector('.alt-swap')?.addEventListener('click', () => replaceExercise(base, a));
+  });
 }
 
 // Krótkie podsumowanie pod figurą zamiast długiej listy wszystkich mięśni
