@@ -201,6 +201,11 @@ const tests = {
     check(/Deska/.test($('.cal-detail .removed')?.textContent ?? '') && $('.cal-detail .removed s'), 'usunięte ćwiczenie nie jest przekreślone w podsumowaniu dnia');
     check(doc().querySelectorAll('.cal-detail .sset.cut').length === 1, 'usunięta seria nie jest przekreślona w podsumowaniu dnia');
     check(/40 kg ✓/.test($('.cal-detail .ses-sum').textContent), 'w podsumowaniu brak wykonanej serii z ciężarem');
+    // każde ćwiczenie na liście dnia jest klikalne: pokazuje się na modelu i jest podświetlone
+    $('.cal-detail li[data-ex="plank"]').click();
+    await waitFor(() => /Deska/.test($('#pb-name')?.textContent ?? '') && $('.cal-detail li[data-ex="plank"].cur'), 'kliknięte ćwiczenie z podsumowania dnia na modelu');
+    $('.cal-detail li[data-ex="bench"]').click();
+    await waitFor(() => /Wyciskanie/.test($('#pb-name')?.textContent ?? '') && !$('.cal-detail li[data-ex="plank"].cur'), 'drugie kliknięte ćwiczenie z listy dnia');
     // dziś: start podpowiada ostatni ciężar (40 kg)
     if (!$(`.cal-d[data-iso="${iso(today)}"]`)) $('.cal-next').click();
     $(`.cal-d[data-iso="${iso(today)}"]`).click();

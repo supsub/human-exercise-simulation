@@ -209,6 +209,8 @@ function render() {
       onDelete: () => { store.sessions = store.sessions.filter((x) => x !== ses); openSessionId = null; render(); } });
     else renderCalendar(ui.calendar, { plannedFor, activeOn, periods: periods(), plans: store.plans, workout, allWorkouts: store.workouts, color, letter, planColor,
       onSetActive: setActive,
+      selectedExId: selected?.ex.id ?? null,
+      onShowExercise: (id) => { const ex = CATALOG_BY_ID[id]; if (ex) selectExercise(ex, 'plan'); },
       sessionOn: (iso) => (store.sessions ?? []).find((x) => x.date === iso),
       onPick: (iso, wid) => {
         // model pokazuje trening dnia: przełączamy edytor na plan z tego okresu (to tylko wybór widoku, nie zmiana danych)

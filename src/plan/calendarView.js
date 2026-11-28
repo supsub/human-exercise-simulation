@@ -28,14 +28,14 @@ function sessionSummary(ses, ctx) {
   for (const it of planned) {
     const ex = CATALOG_BY_ID[it.exId]; if (!ex) continue;
     const got = ses.skipped ? null : ses.items.find((x) => x.exId === it.exId);
-    if (!got) { rows.push(`<li class="removed"><s>${esc(ex.name)} ${fmtSets(ex, it)}</s> <span class="tag">${ses.skipped ? 'nie wykonano' : 'pominięte'}</span></li>`); continue; }
+    if (!got) { rows.push(`<li class="removed" data-ex="${ex.id}"><s>${esc(ex.name)} ${fmtSets(ex, it)}</s> <span class="tag">${ses.skipped ? 'nie wykonano' : 'pominięte'}</span></li>`); continue; }
     const cut = Math.max(0, it.sets - got.sets.length);
-    rows.push(`<li><span class="sname">${esc(ex.name)}</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}${
+    rows.push(`<li data-ex="${ex.id}"><span class="sname">${esc(ex.name)}</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}${
       Array.from({ length: cut }, () => `<span class="sset cut" title="Seria usunięta w tym dniu"><s>${fmtAmount(ex, it.reps)}</s> usunięta</span>`).join('')}</span></li>`);
   }
   for (const got of ses.skipped ? [] : ses.items.filter((x) => !planned.some((it) => it.exId === x.exId))) {
     const ex = CATALOG_BY_ID[got.exId]; if (!ex) continue;
-    rows.push(`<li class="added"><span class="sname">${esc(ex.name)}</span> <span class="tag">+ dodane</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}</span></li>`);
+    rows.push(`<li class="added" data-ex="${ex.id}"><span class="sname">${esc(ex.name)}</span> <span class="tag">+ dodane</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}</span></li>`);
   }
   return `<div class="cal-w">${ses.workoutId ? `<i class="wbadge" style="--c:${ctx.color(ses.workoutId)}">${ctx.letter(ses.workoutId)}</i>` : ''} <b>${esc(ses.name)}</b></div>
     <ul class="cal-items ses-sum">${rows.join('') || '<li class="muted">bez ćwiczeń</li>'}</ul>`;
@@ -44,7 +44,7 @@ export function resetCalendar() { month = null; day = null; }
 
 // ctx: { plannedFor(date) → id treningu | null, activeOn(iso) → { plan, from, to } | null, periods: [{ plan, from, to }], plans: [plan],
 //        planColor(planId), workout(id), allWorkouts, color(id), letter(id), sessionOn(iso),
-//        onPick(iso, workoutId), onStart(iso, workoutId), onQuickDone(iso, workoutId), onSkip(iso, workoutId), onUndo(sessionId), onOpen(sessionId), onSetActive(planId, fromIso) }
+//        onPick(iso, workoutId), onStart(iso, workoutId), onQuickDone(iso, workoutId), onSkip(iso, workoutId), onUndo(sessionId), onOpen(sessionId), onShowExercise(exId), selectedExId, onSetActive(planId, fromIso) }
 export function renderCalendar(el, ctx) {
   const today = new Date(), todayIso = isoDate(today);
   day ??= todayIso;
@@ -138,7 +138,7 @@ export function renderCalendar(el, ctx) {
       <div class="cal-date">${label}${act && !ses ? ` <span class="cal-dplan">${dot(act.plan)}${esc(act.plan.name)}</span>` : ''}</div>
       ${ses ? sessionSummary(ses, ctx) : pw ? `<div class="cal-w"><i class="wbadge" style="--c:${ctx.color(pid)}">${ctx.letter(pid)}</i> <b>${esc(pw.name)}</b>
         <span class="muted">${pw.items.length ? `${pw.items.length} ćw.` : 'pusty'}</span></div>
-        <ul class="cal-items">${pw.items.map((it) => { const ex = CATALOG_BY_ID[it.exId]; return ex ? `<li>${esc(ex.name)} <span class="muted">${fmtSets(ex, it)}</span></li>` : ''; }).join('')}</ul>`
+        <ul class="cal-items">${pw.items.map((it) => { const ex = CATALOG_BY_ID[it.exId]; return ex ? `<li data-ex="${ex.id}">${esc(ex.name)} <span class="muted">${fmtSets(ex, it)}</span></li>` : ''; }).join('')}</ul>`
       : `<div class="muted">${act ? 'Dzień odpoczynku' : 'Bez planu w tym dniu'}</div>`}
       <div class="cal-actions">${actions}</div>
     </div>`;
@@ -161,6 +161,12 @@ export function renderCalendar(el, ctx) {
     ctx.onSetActive(el.querySelector('.cal-plan-sel').value, from);
   });
   el.querySelector('.cal-open')?.addEventListener('click', () => ctx.onOpen(ses.id));
+  // ćwiczenie z listy dnia: stuknięcie pokazuje je na modelu (jak w planie i w treningu)
+  el.querySelectorAll('.cal-items li[data-ex]').forEach((li) => {
+    li.classList.toggle('cur', li.dataset.ex === ctx.selectedExId);
+    li.title = 'Pokaż na modelu';
+    li.onclick = () => ctx.onShowExercise?.(li.dataset.ex);
+  });
   el.querySelectorAll('.cal-d').forEach((b) => (b.onclick = () => {
     day = b.dataset.iso;
     if (b.classList.contains('other')) month = new Date(parseDate(day).getFullYear(), parseDate(day).getMonth(), 1);

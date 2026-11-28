@@ -554,3 +554,8 @@ body.guest .guest-bar { display: block; }
 .spinner { width: 38px; height: 38px; border-radius: 50%; border: 3px solid rgba(255,255,255,.1); border-top-color: var(--accent);
   animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* lista ćwiczeń dnia w kalendarzu: każde ćwiczenie klikalne (pokazuje je na modelu) */
+.cal-items li[data-ex] { cursor: pointer; border-radius: 6px; transition: background .12s; }
+.cal-items li[data-ex]:hover { background: rgba(255,255,255,.05); }
+.cal-items li[data-ex].cur { background: rgba(79,179,255,.12); box-shadow: inset 3px 0 0 var(--accent); padding-left: 6px; }
