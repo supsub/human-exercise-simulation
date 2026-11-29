@@ -111,7 +111,10 @@ export const cssVolumeColor = (v, th) => '#' + volumeColor(v, th, new THREE.Colo
 //  – biodrowo-lędźwiowy: od trzonów kręgów lędźwiowych, przez wnętrze miednicy, przed stawem biodrowym, do krętarza mniejszego
 //    (wewnętrzna strona kości udowej) – łączy tułów z udem, więc kształt liczymy co klatkę z położenia stawów,
 //  – obszerny pośredni: wzdłuż przodu kości udowej, pod mięśniem prostym uda (sztywno przy udzie).
-const xrayMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.82, depthTest: false, depthWrite: false });
+// Rysowanie w osobnym przebiegu (renderDeep): zasłaniają je tylko rekwizyty i otoczenie (drążek, ławka, sztanga, podłoga),
+// a ciało nie – widać je „przez skórę”, ale drążek przed człowiekiem zakrywa je jak każdy inny mięsień.
+const DEEP_LAYER = 2;
+const xrayMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.82, depthTest: true, depthWrite: false });
 // w trakcie ćwiczenia: osobny materiał na mięsień – kolor pracy jak u mięśni powierzchniowych, bardziej przezroczysty
 const deepMat = { iliopsoas: xrayMat.clone(), vastus_intermedius: xrayMat.clone() };
 const DEEP_MIN = 0.15;   // poniżej – mięsień prawie nie pracuje, nie pokazujemy go
@@ -119,13 +122,13 @@ const deepViz = (() => {
   const L = (side) => (side === 'L' ? 1 : -1);
   const psoas = ['L', 'R'].map((S) => {
     const m = new THREE.Mesh(new THREE.BufferGeometry(), deepMat.iliopsoas);
-    m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m);
+    m.visible = false; m.frustumCulled = false; m.layers.set(DEEP_LAYER); scene.add(m);
     return { S, mesh: m };
   });
   const vint = ['L', 'R'].map((S) => {
     const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.24, 6, 14), deepMat.vastus_intermedius);
     m.position.set(0, -0.23, 0.028);   // w układzie uda: przód kości udowej, środek uda
-    m.renderOrder = 20; m.visible = false; body.joints['hip' + S].add(m);
+    m.visible = false; m.layers.set(DEEP_LAYER); body.joints['hip' + S].add(m);
     return m;
   });
   const v = () => new THREE.Vector3();
@@ -156,8 +159,28 @@ const deepViz = (() => {
       }
     },
     update: updatePsoas,
+    any: () => psoas.some((p) => p.mesh.visible) || vint.some((m) => m.visible),
   };
 })();
+// drugi przebieg: głębia tylko rekwizytów i otoczenia (bez ciała), potem mięśnie głębokie z testem głębi
+const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false });
+function renderDeep() {
+  const hidden = [];
+  const keep = new Set();   // hantle trzymane w dłoniach zasłaniają jak rekwizyt
+  for (const d of body.dumbbells ?? []) d.traverse((o) => keep.add(o));
+  body.root.traverse((o) => { if (o.isMesh && o.visible && !keep.has(o) && !o.layers.isEnabled(DEEP_LAYER)) { o.visible = false; hidden.push(o); } });
+  const bg = scene.background, auto = renderer.autoClear, sh = renderer.shadowMap.autoUpdate;
+  scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+  renderer.clearDepth();
+  scene.overrideMaterial = depthOnly;
+  renderer.render(scene, camera);
+  scene.overrideMaterial = null;
+  for (const o of hidden) o.visible = true;
+  camera.layers.set(DEEP_LAYER);
+  renderer.render(scene, camera);
+  camera.layers.set(0);
+  scene.background = bg; renderer.autoClear = auto; renderer.shadowMap.autoUpdate = sh;
+}
 // (testy) czy mięsień głęboki jest teraz widoczny na modelu i jakiego koloru
 export const deepVisible = (id) => scene.children.concat(body.joints.hipL.children, body.joints.hipR.children).some((c) => c.visible && c.material === deepMat[id]);
 export const deepColor = (id) => deepMat[id].color.getHexString();
@@ -439,6 +462,7 @@ function frame() {
   controls.update();
   if (TEST_MODE) { camera.updateMatrixWorld(); setTimeout(frame, 100); return; }
   renderer.render(scene, camera);
+  if (deepViz.any()) renderDeep();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
