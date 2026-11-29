@@ -709,8 +709,12 @@ body.guest .guest-bar { display: block; }
 /* analiza: szczegóły partii – każdy jej mięsień */
 .g-row.open { background: rgba(79,179,255,.12); box-shadow: inset 3px 0 0 var(--accent); }
 .g-detail { margin: 2px 0 8px 10px; padding: 4px 0 4px 10px; border-left: 2px solid rgba(79,179,255,.35); display: flex; flex-direction: column; gap: 3px; animation: ieIn .16s ease-out; }
-.g-m { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 34px 86px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 4px; border-radius: 6px; cursor: default; }
+.g-m { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 34px 86px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 4px; border-radius: 6px; }
 .g-m:hover { background: rgba(255,255,255,.06); }
 .g-m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .g-m .g-status { font-size: 11px; text-align: center; }
 .g-deep { font-size: 10px; padding: 0 5px; border-radius: 6px; background: rgba(223,240,255,.14); color: #dff0ff; margin-left: 4px; }
+.g-m { cursor: pointer; }
+.g-m.sel { background: rgba(79,179,255,.16); box-shadow: inset 2px 0 0 var(--accent); }
+.g-add { align-self: flex-start; margin: 4px 0 2px; font-size: 12px; }
+.g-m + .g-add { margin: 2px 0 6px 6px; }

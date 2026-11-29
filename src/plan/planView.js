@@ -47,6 +47,7 @@ let focusId = null;         // wybrany trening (mapa jego mięśni na modelu, ce
 let selected = null;        // { ex: pozycja katalogu, anim: definicja animacji | null, from: 'plan' | 'list' }
 let browseId = null;        // trening, dla którego otwarto listę ćwiczeń (cel szybkiego dodawania)
 let browseMuscle = null;    // lista „ćwiczenia na mięsień” (kliknięty mięsień na modelu)
+let browseGroup = null;     // lista „ćwiczenia na partię” (z analizy planu): { name, ids }
 let browseCat = null;
 let browseSession = null;   // lista ćwiczeń otwarta z zapisu treningu (dodawanie do tego dnia, nie do planu)
 let openSessionId = null;   // otwarty zapis treningu (w widoku kalendarza)
@@ -110,6 +111,7 @@ let listHover = null;       // ćwiczenie wskazane na liście (podgląd mięśni
 let muscleHover = null;     // mięsień wskazany w panelu
 let groupHover = null;      // partia wskazana w analizie planu: { group, ids: Set } – podświetlona na modelu
 let groupOpen = null;       // partia rozwinięta w analizie (szczegóły: każdy jej mięsień)
+let muscleSel = null;       // mięsień wybrany w szczegółach partii – na modelu tylko on (zamiast całej partii)
 // partie z tyłu ciała: przy wskazaniu model obraca się tyłem (od przodu nie byłoby ich widać)
 const BACK_GROUPS = new Set(['Plecy', 'Tył ramienia', 'Dolny grzbiet', 'Pośladki', 'Tył uda']);
 const BACK_CAMERA = [[0, 1.25, -3.4], [0, 0.95, 0]];
@@ -496,10 +498,11 @@ function renderAnalysis(p) {
     </div>${g.group === groupOpen ? `<div class="g-detail">${[...g.members].sort((x, y) => vals[y] - vals[x]).map((id) => {
       // każdy mięsień partii: efektywne serie (tydzień albo wybrany trening), pasek i ocena – jak dla partii
       const v = vals[id], st = per ? sessionStatus(v) : volumeStatus(v);
-      return `<div class="g-m" data-id="${id}"><span class="g-m-name">${MUSCLE_BY_ID[id].name}${MUSCLE_BY_ID[id].deep ? ` <span class="g-deep" title="${T('Leży pod innymi mięśniami – na modelu widać go przez skórę')}">${T('głęboki')}</span>` : ''}</span>
+      return `<div class="g-m${id === muscleSel ? ' sel' : ''}" data-id="${id}" title="${T('Pokaż na modelu tylko ten mięsień')}"><span class="g-m-name">${MUSCLE_BY_ID[id].name}${MUSCLE_BY_ID[id].deep ? ` <span class="g-deep" title="${T('Leży pod innymi mięśniami – na modelu widać go przez skórę')}">${T('głęboki')}</span>` : ''}</span>
         <div class="g-bar"><div class="g-fill" style="width:${Math.min(100, (v / (per ? SESSION_MAX : OPTIMAL_WEEKLY)) * 100)}%;background:${cssVolumeColor(per ? v * 2.5 : v)}"></div></div>
-        <span class="g-val">${v.toFixed(1)}</span><span class="g-status ${st.id}">${st.label}</span></div>`;
-    }).join('')}</div>` : ''}`;
+        <span class="g-val">${v.toFixed(1)}</span><span class="g-status ${st.id}">${st.label}</span></div>${id === muscleSel
+        ? `<button class="chip g-add" data-muscle="${id}">${T('+ Ćwiczenia na ten mięsień')}</button>` : ''}`;
+    }).join('')}<button class="chip g-add" data-group="${esc(g.group)}">${T('+ Ćwiczenia na tę partię')}</button></div>` : ''}`;
   }).join('');
   // partia na modelu: najechanie myszą (komputer); kliknięcie / stuknięcie rozwija szczegóły (każdy mięsień partii)
   // i zostawia partię podświetloną, ponowne – zwija; najechanie na mięsień w szczegółach – tylko ten mięsień na modelu
@@ -509,7 +512,7 @@ function renderAnalysis(p) {
     r.onpointerenter = (e) => { if (e.pointerType === 'mouse') hoverGroup(g, membersOf(g)); };
     r.onpointerleave = (e) => { if (e.pointerType === 'mouse') hoverGroup(groupOpen, groupOpen ? membersOf(groupOpen) : []); };
     r.onclick = () => {
-      groupOpen = groupOpen === g ? null : g;
+      groupOpen = groupOpen === g ? null : g; muscleSel = null;
       hoverGroup(groupOpen, groupOpen ? membersOf(groupOpen) : []);
       render();
     };
@@ -517,9 +520,17 @@ function renderAnalysis(p) {
     r.classList.toggle('open', groupOpen === g);
   });
   ui.groups.querySelectorAll('.g-m').forEach((m) => {
-    m.onpointerenter = () => (muscleHover = m.dataset.id);
+    m.onpointerenter = (e) => { if (e.pointerType === 'mouse') muscleHover = m.dataset.id; };
     m.onpointerleave = () => (muscleHover = null);
+    // stuknięcie / kliknięcie: na modelu tylko ten mięsień (ponowne – znów cała partia)
+    m.onclick = () => { muscleSel = muscleSel === m.dataset.id ? null : m.dataset.id; render(); };
   });
+  // „+ Ćwiczenia na tę partię / ten mięsień” – lista ćwiczeń, które je najmocniej angażują (z szybkim dodawaniem do treningu)
+  ui.groups.querySelectorAll('.g-add').forEach((b) => { b.onclick = (e) => {
+    e.stopPropagation();
+    if (b.dataset.muscle) openMuscle(b.dataset.muscle);
+    else openMuscle(null, { name: b.dataset.group, ids: membersOf(b.dataset.group) });
+  }; });
 
   ui.warnings.innerHTML = a.warnings.length ? a.warnings.map((w, i) => `<div class="warn ${w.level}">${w.level === 'warn' ? '⚠' : w.level === 'ok' ? '✓' : 'ℹ'} ${w.text}
       ${w.fix?.length ? `<div class="fixes">${w.fix.map((f, j) => `<button class="fix" data-w="${i}" data-f="${j}">${fixLabel(f)}</button>`).join('')}</div>` : ''}</div>`).join('')
@@ -569,11 +580,11 @@ function applyFix(f, p) {
 }
 
 // ---------- Panel: lista ćwiczeń ----------
-const listTitle = () => (browseMuscle ? `${T('Ćwiczenia na:')} ${MUSCLE_BY_ID[browseMuscle].name}` : browseSession ? `${T('Dodaj do treningu')} – ${dateLabel(browseSession.date)}`
+const listTitle = () => (browseGroup ? `${T('Ćwiczenia na:')} ${T(browseGroup.name)}` : browseMuscle ? `${T('Ćwiczenia na:')} ${MUSCLE_BY_ID[browseMuscle].name}` : browseSession ? `${T('Dodaj do treningu')} – ${dateLabel(browseSession.date)}`
   : browseId && workout(browseId) ? `${T('Dodaj ćwiczenie')} – ${workout(browseId).name}` : T('Ćwiczenia'));
 // przeglądanie katalogu bez dodawania (np. gość albo brak planu)
 function openCatalog() {
-  browseMuscle = null; browseSession = null; browseId = null; focusId = null;
+  browseMuscle = null; browseGroup = null; browseSession = null; browseId = null; focusId = null;
   deselect();
   ui.search.value = '';
   ui.panel.hidden = false; ui.browse.hidden = false; ui.detail.hidden = true;
@@ -582,7 +593,7 @@ function openCatalog() {
   render();
 }
 function openBrowseSession(ses) {
-  browseMuscle = null; browseId = null; browseSession = ses;
+  browseMuscle = null; browseGroup = null; browseId = null; browseSession = ses;
   deselect();
   ui.search.value = '';
   ui.panel.hidden = false; ui.browse.hidden = false; ui.detail.hidden = true;
@@ -598,8 +609,8 @@ function addToSession(ex) {
   closePanel();   // z powrotem do treningu
 }
 // Kliknięty mięsień: ćwiczenia od najmocniej go angażujących; szybkie dodawanie do wybranego treningu (albo pierwszego w planie)
-function openMuscle(id) {
-  browseMuscle = id; browseSession = null;
+function openMuscle(id, group = null) {
+  browseMuscle = group ? null : id; browseGroup = group; browseSession = null;
   browseId = (focusId && workout(focusId) ? focusId : plan()?.variants.find((w) => workout(w))) ?? null;
   deselect();
   ui.search.value = '';
@@ -612,7 +623,7 @@ function openMuscle(id) {
 }
 onMuscleTap((id) => { if (!selected) openMuscle(id); });
 function openBrowse(id) {
-  browseMuscle = null; browseSession = null;
+  browseMuscle = null; browseGroup = null; browseSession = null;
   browseId = id;
   focusId = id;
   deselect();
@@ -650,8 +661,9 @@ ui.panelClose.onclick = () => (phone() && selected?.from === 'plan' ? closeSheet
 function renderList() {
   const q = ui.search.value.toLowerCase().trim();
   ui.cats.querySelectorAll('button').forEach((b) => b.classList.toggle('active', (b.dataset.c === 'Wszystkie' && !browseCat) || b.dataset.c === browseCat));
-  const mw = (ex) => (browseMuscle ? ex.muscles[browseMuscle] ?? 0 : 0);
-  const items = CATALOG.filter((ex) => (!browseMuscle || mw(ex) >= 0.25) && (!browseCat || ex.category === browseCat) &&
+  // udział: wskazany mięsień albo najmocniej zaangażowany mięsień partii
+  const mw = (ex) => (browseGroup ? Math.max(...browseGroup.ids.map((id) => ex.muscles[id] ?? 0)) : browseMuscle ? ex.muscles[browseMuscle] ?? 0 : 0);
+  const items = CATALOG.filter((ex) => (!(browseMuscle || browseGroup) || mw(ex) >= 0.25) && (!browseCat || ex.category === browseCat) &&
     (!q || ex.name.toLowerCase().includes(q) || ex.tags?.includes(q) || Object.keys(ex.muscles).some((id) => MUSCLE_BY_ID[id].name.toLowerCase().includes(q))));
   // uzupełniające braki na górze, ćwiczenia już obecne w tym dniu na końcu (bez możliwości dodania)
   // lista na mięsień: od najmocniej go angażujących; zwykła: uzupełniające braki na górze, obecne w treningu na końcu
@@ -664,7 +676,7 @@ function renderList() {
     return `<div class="pick${here ? ' present' : ''}" data-id="${ex.id}" tabindex="0">
       <div class="pick-body">
         <div class="pick-head"><b>${ex.name}</b></div>
-        <div class="pick-meta">${browseMuscle ? `<span class="mrole" style="--c:${cssColor(mw(ex) * 0.9)}">${mw(ex) >= 0.75 ? T('główny') : mw(ex) >= 0.5 ? T('pomocniczy') : T('lekko')}</span> ` : ''}${T(ex.category)} · ${T(ex.equipment)}${helps ? ` <span class="helps">${T('uzupełnia')} ${helps} ${P(helps, ['brak', 'braki', 'braków'], ['gap', 'gaps'])}</span>` : ''}</div><div class="mtags">${tags}</div>
+        <div class="pick-meta">${browseMuscle || browseGroup ? `<span class="mrole" style="--c:${cssColor(mw(ex) * 0.9)}">${mw(ex) >= 0.75 ? T('główny') : mw(ex) >= 0.5 ? T('pomocniczy') : T('lekko')}</span> ` : ''}${T(ex.category)} · ${T(ex.equipment)}${helps ? ` <span class="helps">${T('uzupełnia')} ${helps} ${P(helps, ['brak', 'braki', 'braków'], ['gap', 'gaps'])}</span>` : ''}</div><div class="mtags">${tags}</div>
       </div>
       ${here ? `<span class="present-tag">${T('już w tym treningu')}${browseSession ? '' : `<br>${fmtSets(ex, here)}`}</span>`
         : browseSession ? `<button class="quick-add" title="${T('Dodaj do treningu z dnia {d} (3 serie)', { d: dateLabel(browseSession.date) })}">+</button>`
@@ -705,7 +717,8 @@ function cameraFor(anim, pos = anim.cameraPosition) {
 
 function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false, keepSec = false } = {}) {
   // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
-  if (groupHover) { groupHover = null; ui.groups.querySelectorAll('.g-row.hl').forEach((r) => r.classList.remove('hl')); }   // wskazana partia z analizy – nie zostaje na modelu ćwiczenia
+  if (groupHover) { groupHover = null; ui.groups.querySelectorAll('.g-row.hl').forEach((r) => r.classList.remove('hl')); }
+  muscleSel = null;   // wskazana partia z analizy – nie zostaje na modelu ćwiczenia
   if (editKey && !editKey.endsWith(':' + ex.id)) editKey = null;   // rozwinięty panel w planie należy do innego ćwiczenia
   if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
   const anim = animFor(ex);
@@ -1070,7 +1083,7 @@ export function frame(dt, time) {
 
   // Najechanie: model, figura w panelu albo nazwa mięśnia w panelu
   const hit = pickMuscle() ?? (selected ? figure.pick() : null);
-  const hovered = hit?.id ?? muscleHover ?? groupHover?.ids ?? null;
+  const hovered = hit?.id ?? muscleHover ?? muscleSel ?? groupHover?.ids ?? null;
   if (hit && selected && !listHover) {
     const lvl = selected.anim ? player.peakMap()[hit.id] : (selected.ex.muscles[hit.id] ?? 0) * 0.6;
     const r = roleOf(lvl);
@@ -1083,7 +1096,7 @@ export function frame(dt, time) {
     const dayTxt = focusId ? `<br>${esc(workout(focusId).name)}: ${analysis.perWorkout[focusId][hit.id].toFixed(1)} ${T('serii')}` : '';
     showTooltip(hit, `${T('Tydzień:')} <b>${w.toFixed(1)}</b> ${T('efektywnych serii')} – ${volumeStatus(w).label}${dayTxt}`);
   } else showTooltip(null);
-  paintMuscles(display, hovered, colorFn, glowFn);
+  paintMuscles(display, hovered, colorFn, glowFn, hovered != null && !hit);   // wskazanie z panelu / analizy – reszta przygaszona
   highlightPlan(typeof hovered === 'string' ? hovered : null);
 
   // Figura w panelu szczegółów i pasek odtwarzania

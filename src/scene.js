@@ -152,7 +152,8 @@ const deepViz = (() => {
 export const deepVisible = (id) => (id === 'iliopsoas' ? scene.children.some((c) => c.visible && c.material === xrayMat) : null);   // (testy)
 
 // highlight: id mięśnia albo zbiór id (cała partia, np. „Plecy” wskazane w analizie planu)
-export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a) {
+// dim: reszta przygaszona (domyślnie przy partii; przy wskazaniu z panelu / analizy – także przy jednym mięśniu)
+export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a, dim = null) {
   const hl = highlight instanceof Set ? highlight : highlight ? new Set([highlight]) : null;
   deepViz.set(hl);
   deepViz.update();
@@ -162,7 +163,7 @@ export function paintMuscles(values, highlight = null, colorFn = activationColor
     colorFn(a, mat.color);
     mat.emissive.copy(mat.color).multiplyScalar(Math.min(1, glowFn(a)) * 0.45);
     if (hl?.has(m.id)) mat.emissive.setRGB(0.5, 0.5, 0.55);
-    else if (hl && hl.size > 1) mat.color.multiplyScalar(0.55);   // partia: reszta przygaszona, żeby było widać, które to mięśnie
+    else if (hl && (dim ?? hl.size > 1)) mat.color.multiplyScalar(0.55);   // reszta przygaszona, żeby było widać, które to mięśnie
   }
 }
 

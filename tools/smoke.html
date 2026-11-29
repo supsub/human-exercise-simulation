@@ -689,6 +689,43 @@ const tests = {
     $('#plan-groups .g-row[data-group="Core"]').click();
     await waitFor(() => !sc.deepVisible('iliopsoas'), 'po zwinięciu – mięsień głęboki znika');
   },
+  async 'analiza: wybrany mięsień partii – na modelu tylko on; „+ Ćwiczenia na tę partię / ten mięsień” otwiera listę z dodawaniem'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && $('#plan-days .item'), 'plan');
+    const sc = await win().eval(`import('${new URL('src/scene.js', doc().baseURI)}')`);
+    const glow = (id) => sc.body.materials[id].emissive.r;
+    $('#mobile-tabs [data-tab="analysis"]').click();
+    await waitFor(() => $('#plan-groups .g-row[data-group="Core"]'), 'partie');
+    $('#plan-groups .g-row[data-group="Core"]').click();
+    await waitFor(() => glow('rectus_abdominis') >= 0.45 && glow('obliques') >= 0.45, 'partia „Core” podświetlona');
+    // stuknięcie mięśnia (jak na telefonie – bez najechania): tylko on na modelu
+    $('#plan-groups .g-m[data-id="obliques"]').click();
+    await waitFor(() => glow('obliques') >= 0.45 && glow('rectus_abdominis') < 0.45 && $('#plan-groups .g-m.sel[data-id="obliques"]'), 'tylko wybrany mięsień podświetlony');
+    check(sc.body.materials.pec_stern.color.r < 0.5 * Math.max(0.01, sc.body.materials.obliques.color.r) || sc.body.materials.pec_stern.color.r < 0.4, 'przy wybranym mięśniu reszta modelu nie jest przygaszona');
+    check($('#plan-groups .g-add[data-muscle="obliques"]'), 'brak „+ Ćwiczenia na ten mięsień”');
+    $('#plan-groups .g-m[data-id="obliques"]').click();
+    await waitFor(() => glow('rectus_abdominis') >= 0.45, 'ponowne stuknięcie – znów cała partia');
+    // lista ćwiczeń na partię: tylko angażujące ją, z „+” do treningu
+    $('#plan-groups .g-add[data-group="Core"]').click();
+    await waitFor(() => visible('#picker-browse') && doc().querySelectorAll('#picker-list .pick').length > 2, 'lista ćwiczeń na „Core”');
+    check(/Core/.test($('#picker-title').textContent), `tytuł listy: ${$('#picker-title').textContent}`);
+    const names = [...doc().querySelectorAll('#picker-list .pick b')].map((b) => b.textContent);
+    check(names.some((n) => /Deska|Spięcia/.test(n)) && !names.some((n) => /Uginanie nadgarstków/.test(n)), `lista na „Core” nie pasuje: ${names.slice(0, 8).join(', ')}`);
+    check($('#picker-list .quick-add'), 'brak szybkiego dodawania do treningu');
+    $('#picker-list .quick-add').click();
+    await waitFor(() => data().workouts[0].items.length === 2, 'ćwiczenie z listy dodane do treningu');
+    // lista ćwiczeń na mięsień
+    $('#picker-close').click(); await sleep(50);
+    $('#mobile-tabs [data-tab="analysis"]').click();
+    await waitFor(() => $('#plan-groups .g-row[data-group="Plecy"]'), 'partie (2)');
+    $('#plan-groups .g-row[data-group="Plecy"]').click();
+    await waitFor(() => $('#plan-groups .g-m[data-id="latissimus"]'), 'szczegóły „Plecy”');
+    $('#plan-groups .g-m[data-id="latissimus"]').click();
+    await waitFor(() => $('#plan-groups .g-add[data-muscle="latissimus"]'), '„+ Ćwiczenia na ten mięsień”');
+    $('#plan-groups .g-add[data-muscle="latissimus"]').click();
+    await waitFor(() => /Najszerszy grzbietu/.test($('#picker-title').textContent) && $('#picker-list .pick'), 'lista ćwiczeń na najszerszy grzbietu');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({
