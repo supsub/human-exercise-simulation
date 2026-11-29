@@ -713,3 +713,4 @@ body.guest .guest-bar { display: block; }
 .g-m:hover { background: rgba(255,255,255,.06); }
 .g-m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
 .g-m .g-status { font-size: 11px; text-align: center; }
+.g-deep { font-size: 10px; padding: 0 5px; border-radius: 6px; background: rgba(223,240,255,.14); color: #dff0ff; margin-left: 4px; }

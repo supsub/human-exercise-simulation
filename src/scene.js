@@ -6,6 +6,7 @@ import { applyFace } from './face.js';
 import { MUSCLES, MUSCLE_BY_ID } from './muscles.js';
 import { smoothstep } from './kinematics.js';
 import { guardContext } from './glGuard.js';
+import { t } from './i18n.js';
 
 // Wspólna scena 3D: renderer, kamera, światła, manekin, kolorowanie mięśni,
 // znaczniki przeciążeń i "obłoczki" wydechu. Widoki (symulacja / plan) tylko nią sterują.
@@ -104,9 +105,57 @@ export const cssVolumeColor = (v, th) => '#' + volumeColor(v, th, new THREE.Colo
 
 // values: { muscleId: wartość }, highlight: id podświetlonego mięśnia
 // colorFn: (wartość, kolorDocelowy) → kolor; glow: jasność świecenia 0..1
+// ---------- Mięśnie głębokie (pod innymi mięśniami): widok „przez skórę” ----------
+// Nie mają bryły na powierzchni modelu; gdy są wskazane (same albo w partii), pokazujemy ich przebieg jako jasny,
+// półprzezroczysty kształt rysowany na wierzchu – jak na zdjęciu rentgenowskim.
+//  – biodrowo-lędźwiowy: od trzonów kręgów lędźwiowych, przez wnętrze miednicy, przed stawem biodrowym, do krętarza mniejszego
+//    (wewnętrzna strona kości udowej) – łączy tułów z udem, więc kształt liczymy co klatkę z położenia stawów,
+//  – obszerny pośredni: wzdłuż przodu kości udowej, pod mięśniem prostym uda (sztywno przy udzie).
+const xrayMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.82, depthTest: false, depthWrite: false });
+const deepViz = (() => {
+  const L = (side) => (side === 'L' ? 1 : -1);
+  const psoas = ['L', 'R'].map((S) => {
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), xrayMat);
+    m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m);
+    return { S, mesh: m };
+  });
+  const vint = ['L', 'R'].map((S) => {
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.24, 6, 14), xrayMat);
+    m.position.set(0, -0.23, 0.028);   // w układzie uda: przód kości udowej, środek uda
+    m.renderOrder = 20; m.visible = false; body.joints['hip' + S].add(m);
+    return m;
+  });
+  const v = () => new THREE.Vector3();
+  function updatePsoas() {
+    body.root.updateWorldMatrix(true, true);
+    for (const { S, mesh } of psoas) {
+      if (!mesh.visible) continue;
+      const sx = L(S);
+      const pts = [
+        v().set(sx * 0.03, 0.13, -0.015).applyMatrix4(body.joints.lumbar.matrixWorld),   // trzony kręgów lędźwiowych
+        v().set(sx * 0.055, 0.07, 0.01).applyMatrix4(body.root.matrixWorld),              // brzusiec we wnętrzu miednicy
+        v().set(sx * 0.08, -0.02, 0.065).applyMatrix4(body.root.matrixWorld),             // przed stawem biodrowym
+        v().set(-sx * 0.025, -0.08, 0.005).applyMatrix4(body.joints['hip' + S].matrixWorld), // krętarz mniejszy
+      ];
+      mesh.geometry.dispose();
+      mesh.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.022, 10, false);
+    }
+  }
+  return {
+    set(hl) {
+      for (const p of psoas) p.mesh.visible = !!hl?.has('iliopsoas');
+      for (const m of vint) m.visible = !!hl?.has('vastus_intermedius');
+    },
+    update: updatePsoas,
+  };
+})();
+export const deepVisible = (id) => (id === 'iliopsoas' ? scene.children.some((c) => c.visible && c.material === xrayMat) : null);   // (testy)
+
 // highlight: id mięśnia albo zbiór id (cała partia, np. „Plecy” wskazane w analizie planu)
 export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a) {
   const hl = highlight instanceof Set ? highlight : highlight ? new Set([highlight]) : null;
+  deepViz.set(hl);
+  deepViz.update();
   for (const m of MUSCLES) {
     const a = values[m.id] ?? 0;
     const mat = body.materials[m.id];
@@ -338,7 +387,7 @@ export function showTooltip(hit, extraHtml) {
   const m = MUSCLE_BY_ID[hit.id];
   tooltip.hidden = false;
   tooltip.classList.toggle('docked', touch);
-  tooltip.innerHTML = `<b>${m.name}</b><br><i>${m.latin}</i>${extraHtml ? '<br>' + extraHtml : ''}`;
+  tooltip.innerHTML = `<b>${m.name}</b>${m.deep ? ` <i>(${t('mięsień głęboki')})</i>` : ''}<br><i>${m.latin}</i>${extraHtml ? '<br>' + extraHtml : ''}`;
   if (touch) { tooltip.style.left = tooltip.style.top = ''; return; }
   // obok kursora, ale w całości na ekranie: przy prawej / dolnej krawędzi – po drugiej stronie kursora
   const w = tooltip.offsetWidth, h = tooltip.offsetHeight, M = 8;

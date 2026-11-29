@@ -1,6 +1,9 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "mięsień głęboki": "deep muscle",
+  "głęboki": "deep",
+  "Leży pod innymi mięśniami – na modelu widać go przez skórę": "Lies beneath other muscles – shown through the skin on the model",
   "Pokaż tę partię na modelu": "Show this body part on the model",
   "Ćwiczenia": "Exercises",
   "Aby dodać ćwiczenie do planu, utwórz plan.": "To add an exercise to a plan, create a plan.",

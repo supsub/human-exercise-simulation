@@ -681,6 +681,13 @@ const tests = {
     await waitFor(() => glow('pec_stern') >= 0.45 && glow('latissimus') < 0.45 && sc.camera.position.z > 1, 'klatka podświetlona, model przodem', 4000);
     $('#plan-groups .g-row[data-group="Klatka piersiowa"]').click();
     await waitFor(() => glow('pec_stern') < 0.45 && !$('#plan-groups .g-row.hl') && !$('#plan-groups .g-detail'), 'ponowne stuknięcie zwija szczegóły i wyłącza podświetlenie');
+    // mięsień głęboki (biodrowo-lędźwiowy w „Core”) – bez bryły na powierzchni: widoczny „przez skórę”, oznaczony w szczegółach
+    check(!sc.deepVisible('iliopsoas'), 'mięsień głęboki widoczny bez wskazania');
+    $('#plan-groups .g-row[data-group="Core"]').click();
+    await waitFor(() => sc.deepVisible('iliopsoas'), 'biodrowo-lędźwiowy widoczny na modelu po wskazaniu partii „Core”');
+    check($('#plan-groups .g-m[data-id="iliopsoas"] .g-deep'), 'brak oznaczenia „głęboki” w szczegółach partii');
+    $('#plan-groups .g-row[data-group="Core"]').click();
+    await waitFor(() => !sc.deepVisible('iliopsoas'), 'po zwinięciu – mięsień głęboki znika');
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

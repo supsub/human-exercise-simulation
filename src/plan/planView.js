@@ -496,7 +496,7 @@ function renderAnalysis(p) {
     </div>${g.group === groupOpen ? `<div class="g-detail">${[...g.members].sort((x, y) => vals[y] - vals[x]).map((id) => {
       // każdy mięsień partii: efektywne serie (tydzień albo wybrany trening), pasek i ocena – jak dla partii
       const v = vals[id], st = per ? sessionStatus(v) : volumeStatus(v);
-      return `<div class="g-m" data-id="${id}"><span class="g-m-name">${MUSCLE_BY_ID[id].name}</span>
+      return `<div class="g-m" data-id="${id}"><span class="g-m-name">${MUSCLE_BY_ID[id].name}${MUSCLE_BY_ID[id].deep ? ` <span class="g-deep" title="${T('Leży pod innymi mięśniami – na modelu widać go przez skórę')}">${T('głęboki')}</span>` : ''}</span>
         <div class="g-bar"><div class="g-fill" style="width:${Math.min(100, (v / (per ? SESSION_MAX : OPTIMAL_WEEKLY)) * 100)}%;background:${cssVolumeColor(per ? v * 2.5 : v)}"></div></div>
         <span class="g-val">${v.toFixed(1)}</span><span class="g-status ${st.id}">${st.label}</span></div>`;
     }).join('')}</div>` : ''}`;
