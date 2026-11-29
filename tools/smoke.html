@@ -886,7 +886,7 @@ const tests = {
     $('#auth-logout').click();
     // bez serwera zmiany nie zapisały się na koncie – aplikacja pyta (własnym oknem) „Wylogować mimo to?” – potwierdzamy
     await waitFor(() => $('.dlg-ok') || shown, 'pytanie „Wylogować mimo to?” albo ekran wylogowania', 8000);
-    check(!win().__dialogs.length, 'systemowe okienko przy wylogowaniu');
+    check(!(win().__dialogs ?? []).length, 'systemowe okienko przy wylogowaniu');   // (strona mogła się już przeładować – nowa nie ma jeszcze licznika)
     $('.dlg-ok')?.click();
     await Promise.race([reloaded, sleep(12000)]); hook();
     check(shown, 'nie było ekranu „Wylogowuję…”');
