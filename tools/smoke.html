@@ -587,6 +587,32 @@ const tests = {
       localStorage.removeItem('hes.lang');
     }
   },
+  async 'zamienniki: przejście do sąsiedniego na pasku nie przewija od początku listy'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'leg_press', sets: 3, reps: 10 }] }], currentId: 'g1' })));
+    await waitFor(() => $('#plan-days [data-ex="leg_press"] .item-row'), 'plan');
+    $('#plan-days [data-ex="leg_press"] .item-row').click();
+    await waitFor(() => $('.alt-toggle'), 'widok ćwiczenia');
+    $('.alt-toggle').click();
+    await waitFor(() => doc().querySelectorAll('#d-alts .alt-chip').length >= 6, 'pasek z ≥ 6 ćwiczeniami');
+    const strip = () => $('#d-alts .alt-strip'), chips = () => [...doc().querySelectorAll('#d-alts .alt-chip')];
+    // piąte ćwiczenie, poczekaj aż pasek się ustawi
+    chips()[4].click();
+    await waitFor(() => chips()[4].classList.contains('cur'), 'piąte wybrane');
+    await sleep(700);
+    const start = strip().scrollLeft;
+    check(start > 50, `pasek nie przewinął się do piątego (scrollLeft ${start}) – test nic by nie sprawdzał`);
+    // szóste: pozycja paska w kolejnych klatkach nie może wrócić na początek
+    const pos = [];
+    let on = true;
+    const rec = () => { if (!on) return; pos.push(strip()?.scrollLeft ?? -1); win().requestAnimationFrame(rec); };
+    win().requestAnimationFrame(rec);
+    chips()[5].click();
+    await sleep(700); on = false;
+    const min = Math.min(...pos);
+    check(min >= start - 5, `pasek wrócił do początku i przewijał od nowa (z ${Math.round(start)} spadł do ${Math.round(min)}, potem ${Math.round(strip().scrollLeft)})`);
+    check(chips()[5].classList.contains('cur') && strip().scrollLeft >= start, 'szóste nie jest wybrane / pasek nie przesunął się w prawo');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({

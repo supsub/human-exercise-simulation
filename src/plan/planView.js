@@ -775,10 +775,15 @@ function muscleDiff(a, b) {
 }
 // Zamienniki: pasek do przesuwania palcem (obecne ćwiczenie + zamienniki) i strzałki ‹ ›. Stuknięcie pokazuje zamiennik
 // na modelu, a widok zostaje w tej samej sekcji (np. „Mięśnie”) – łatwo porównać. Pod spodem różnice względem obecnego i „Zamień”.
+let altKey = '';   // co pokazuje pasek zamienników – bez zmian nie przebudowujemy go (przebudowa zrywa płynne przewijanie)
 function renderAlternatives() {
   ui.dAlts.hidden = !altsOpen;
-  if (!altsOpen) { ui.dAlts.innerHTML = ''; return; }
+  if (!altsOpen) { ui.dAlts.innerHTML = ''; altKey = ''; return; }
   const base = altBase ?? selected.ex, cur = selected.ex, tg = replaceTarget(base);
+  const key = [base.id, cur.id, tg?.kind, tg?.label, tg?.has(cur.id)].join('|');
+  if (key === altKey && ui.dAlts.querySelector('.alt-strip')) return;
+  altKey = key;
+  const prevScroll = ui.dAlts.querySelector('.alt-strip')?.scrollLeft ?? null;   // pozycja paska przed przebudową
   const alts = alternatives(base), list = [{ ex: base, sim: 1 }, ...alts], at = Math.max(0, list.findIndex((x) => x.ex === cur));
   const curAlt = list[at];
   const diff = cur !== base ? muscleDiff(base, cur) : null;
@@ -802,9 +807,16 @@ function renderAlternatives() {
   ui.dAlts.querySelectorAll('.alt-chip').forEach((b) => { b.onclick = () => go(CATALOG_BY_ID[b.dataset.id]); });
   ui.dAlts.querySelectorAll('.alt-arrow').forEach((b) => { b.onclick = () => { const k = at + +b.dataset.d; if (list[k]) go(list[k].ex); }; });
   ui.dAlts.querySelector('.alt-swap')?.addEventListener('click', () => replaceExercise(base, cur));
-  // aktywne ćwiczenie widoczne na pasku
+  // aktywne ćwiczenie na środku paska: nowy pasek startuje od poprzedniej pozycji (bez animacji),
+  // a dopiero stamtąd płynnie dojeżdża do wybranego – zamiast przewijać od pierwszego ćwiczenia
   const c = ui.dAlts.querySelector('.alt-chip.cur'), strip = ui.dAlts.querySelector('.alt-strip');
-  if (c && strip) strip.scrollLeft = c.offsetLeft - (strip.clientWidth - c.offsetWidth) / 2;
+  if (c && strip) {
+    const target = c.offsetLeft - (strip.clientWidth - c.offsetWidth) / 2;
+    strip.style.scrollBehavior = 'auto';
+    strip.scrollLeft = prevScroll ?? target;
+    strip.style.scrollBehavior = '';
+    if (prevScroll !== null) strip.scrollTo({ left: target, behavior: 'smooth' });
+  }
 }
 
 // Przełącznik „Masa ciała / + Obciążenie” na modelu – widoczny od razu (także na telefonie, gdy arkusz z opisem jest zamknięty)
