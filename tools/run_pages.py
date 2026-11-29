@@ -6,6 +6,10 @@ Czekamy w prawdziwym czasie, aż w elemencie <pre id="…"> pojawi się wynik (n
 
 Użycie: run_pages.py URL#id_elementu [URL#id_elementu …]   (zmienne: CHROME, TIMEOUT – sekundy na stronę)
 Kod wyjścia 0, gdy każdy wynik zaczyna się od „OK”.
+
+Błąd sieci przy pobieraniu bibliotek z CDN (np. net::ERR_CERT_VERIFIER_CHANGED – zdarza się w świeżo uruchomionym
+Chrome, także na GitHubie) to nie błąd aplikacji: wykrywamy go od razu i uruchamiamy stronę ponownie w nowej
+przeglądarce (do 3 prób). SIMULATE_NET_FAIL=1 – pierwsza próba każdej strony z zablokowanym three.js (sprawdzenie ponawiania).
 """
 import json, os, shutil, subprocess, sys, tempfile, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -14,9 +18,13 @@ import websocket  # pip install websocket-client
 
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
 TIMEOUT = float(os.environ.get('TIMEOUT', '90'))
+# twardy limit całego przebiegu (tools/test.sh: 100 s od startu testów) – strony i ponowienia mieszczą się w nim
+DEADLINE = float(os.environ.get('DEADLINE', '0')) or None
+NET_RETRY = 'NET_RETRY'
+ATTEMPTS = 3
 
 
-def run(job):
+def run(job, attempt=0):
     url, elem = job.rsplit('#', 1)
     prof = tempfile.mkdtemp(prefix='hes-test-')
     proc = subprocess.Popen([CHROME, '--headless=new', f'--user-data-dir={prof}', '--remote-debugging-port=0', '--remote-allow-origins=*',
@@ -33,6 +41,7 @@ def run(job):
         ws = websocket.create_connection(next(t for t in targets if t['type'] == 'page')['webSocketDebuggerUrl'], timeout=60)   # strona liczy synchronicznie – odpowiedź może chwilę poczekać
         n = 0
         logs, reqs = [], {}   # wyjątki i błędy z konsoli strony – do opisu, gdy wynik nie nadejdzie
+        net_fail = []         # nieudane pobranie biblioteki z CDN (błąd sieci, nie aplikacji)
 
         def call(method, **params):
             nonlocal n
@@ -46,19 +55,26 @@ def run(job):
                 elif msg.get('method') == 'Network.requestWillBeSent':
                     reqs[msg['params']['requestId']] = msg['params']['request']['url']
                 elif msg.get('method') == 'Network.loadingFailed':
-                    logs.append(f"pobranie nieudane: {reqs.get(msg['params']['requestId'], '?')[-70:]} ({msg['params'].get('errorText')})")
+                    u, err = reqs.get(msg['params']['requestId'], '?'), msg['params'].get('errorText') or ''
+                    logs.append(f"pobranie nieudane: {u[-70:]} ({err})")
+                    blocked = msg['params'].get('blockedReason')
+                    if 'cdn.jsdelivr.net' in u and err != 'net::ERR_ABORTED' and (err.startswith('net::') or blocked): net_fail.append(f'{u[-60:]} ({err or blocked})')
                 elif msg.get('method') == 'Log.entryAdded' and msg['params']['entry']['level'] == 'error':
                     logs.append(msg['params']['entry']['text'][:200] + ' ' + msg['params']['entry'].get('url', '')[-60:])
 
         call('Runtime.enable'); call('Log.enable'); call('Network.enable')
+        if os.environ.get('SIMULATE_NET_FAIL') and attempt == 0: call('Network.setBlockedURLs', urls=['*three.module.js'])
         call('Page.navigate', url=url)
         expr = f"(() => {{ const e = document.getElementById({json.dumps(elem)}); return e && !/^trwa/.test(e.textContent) ? e.textContent : null; }})()"
-        while time.time() - t0 < TIMEOUT:
+        limit = min(t0 + TIMEOUT, DEADLINE or float('inf'))
+        while time.time() < limit:
             val = call('Runtime.evaluate', expression=expr, returnByValue=True).get('result', {}).get('value')
             if val: return url, val.strip()
+            if net_fail: return url, f'{NET_RETRY} {net_fail[0]}'
             time.sleep(0.25)
         state = call('Runtime.evaluate', expression='document.readyState', returnByValue=True).get('result', {}).get('value')
-        return url, f'BRAK WYNIKU – przekroczono {TIMEOUT:.0f} s (strona: {state}; błędy: {" | ".join(logs[-5:]) or "brak"})'
+        why = 'limit czasu całych testów' if DEADLINE and limit == DEADLINE else f'{TIMEOUT:.0f} s'
+        return url, f'BRAK WYNIKU – przekroczono {why} (strona: {state}; błędy: {" | ".join(logs[-5:]) or "brak"})'
     except Exception as e:  # noqa: BLE001 – każdy problem z przeglądarką to błąd testu
         return url, f'BRAK WYNIKU – {e}'
     finally:
@@ -66,11 +82,25 @@ def run(job):
         shutil.rmtree(prof, ignore_errors=True)
 
 
+def run_retry(job):
+    notes = []
+    for attempt in range(ATTEMPTS):
+        url, out = run(job, attempt)
+        if not out.startswith(NET_RETRY): break
+        notes.append(out[len(NET_RETRY):].strip())
+        if DEADLINE and time.time() > DEADLINE - 10: break   # nie ma już czasu na kolejną próbę
+    if out.startswith(NET_RETRY):
+        out = f'BRAK WYNIKU – błąd sieci przy pobieraniu bibliotek ({len(notes)} próby): {notes[-1]}'
+    if notes and not out.startswith('BRAK'):
+        out = f'{out}\n(ponowiono po błędzie sieci: {notes[0]})'
+    return url, out
+
+
 if __name__ == '__main__':
     jobs = sys.argv[1:]
     ok = True
     with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        for url, out in pool.map(run, jobs):
+        for url, out in pool.map(run_retry, jobs):
             print(f'== {url.split("/")[-1]}')
             print(out)
             ok &= out.startswith('OK')

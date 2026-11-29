@@ -47,7 +47,7 @@ Aplikacja jest po polsku i po angielsku. Język wybiera się w ⚙ („Język / 
 
 ## Testy przed wdrożeniem
 
-`tools/test.sh` (ok. 30 s) – test fizyki ćwiczeń (`tools/sheet.html?check`, liczony raz – szkielet i bryły kolizyjne są wspólne dla obu sylwetek) i testy podstawowych funkcji (`tools/smoke.html`: tryb gościa, dodawanie ćwiczeń, logowanie przy nowym planie, przełącznik sylwetki, ekran wczytywania, wylogowanie). Wszystko równolegle w kilku przeglądarkach bez okna (`tools/run_pages.py`, własny serwer `tools/serve.py`); aplikacja w ramce testów nie rysuje 3D. Uruchamiamy przed każdym commitem; GitHub Actions (`.github/workflows/deploy.yml`) uruchamia je przy każdym pushu i wdraża stronę na GitHub Pages tylko wtedy, gdy przejdą. Nowa funkcja = nowy scenariusz w `tools/smoke.html`.
+`tools/test.sh` (ok. 30 s) – test fizyki ćwiczeń (`tools/sheet.html?check`, liczony raz – szkielet i bryły kolizyjne są wspólne dla obu sylwetek) i testy podstawowych funkcji (`tools/smoke.html`: tryb gościa, dodawanie ćwiczeń, logowanie przy nowym planie, przełącznik sylwetki, ekran wczytywania, wylogowanie). Wszystko równolegle w kilku przeglądarkach bez okna (`tools/run_pages.py`, własny serwer `tools/serve.py`); aplikacja w ramce testów nie rysuje 3D. Twardy limit: cały przebieg najwyżej 100 s (`BUDGET`), przekroczenie to błąd. Chwilowy błąd sieci przy pobieraniu bibliotek z CDN nie jest błędem aplikacji – `run_pages.py` wykrywa go od razu i powtarza stronę w nowej przeglądarce (do 3 prób, w limicie czasu). Uruchamiamy przed każdym commitem; GitHub Actions (`.github/workflows/deploy.yml`) uruchamia je przy każdym pushu i wdraża stronę na GitHub Pages tylko wtedy, gdy przejdą. Nowa funkcja = nowy scenariusz w `tools/smoke.html`.
 
 ## Struktura
 
