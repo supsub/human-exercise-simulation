@@ -61,6 +61,7 @@ function setWeighted(ex, on) {
   else if (on) weightView.add(ex.id); else weightView.delete(ex.id);
   selectExercise(ex, selected?.from ?? 'plan', { wid: selected?.wid, keepPanel: true });
 }
+let editKey = null;         // rozwinięte ćwiczenie w planie (`${treningId}:${ćwiczenieId}`) – panel serii / powtórzeń
 let altsOpen = false;       // rozwinięta lista zamienników
 let altBase = null;         // ćwiczenie, dla którego szukamy zamienników (zostaje, gdy podglądamy zamiennik)
 // ---------- Okresy realizacji planów (kalendarz): store.active = [{ planId, from: 'RRRR-MM-DD' }] ----------
@@ -374,22 +375,48 @@ function renderWorkouts(p) {
     w.items.forEach((it, idx) => {
       const ex = CATALOG_BY_ID[it.exId];
       if (!ex) return;
+      const key = `${w.id}:${ex.id}`, open = editKey === key, r = amountRange(ex);
+      const unit = isTime(ex) ? 's' : ex.repsLabel ?? 'powt.';
       const row = document.createElement('div');
-      row.className = 'item' + (selected?.ex === ex ? ' selected' : '');
+      row.className = 'item' + (selected?.ex === ex ? ' selected' : '') + (open ? ' open' : '');
       row.dataset.ex = ex.id;
-      row.title = 'Kliknij, aby zobaczyć ćwiczenie';
+      // szybkie wartości ilości na serię (sekundy / kroki / powtórzenia)
+      const quick = (isTime(ex) ? [20, 30, 45, 60, 90] : ex.repsLabel ? [10, 15, 20, 30] : [5, 8, 10, 12, 15, 20]).filter((v) => v >= r.min && v <= r.max);
       row.innerHTML = `
-        <span class="drag" title="Przeciągnij, aby zmienić kolejność" aria-label="Zmień kolejność">⋮⋮</span>
-        <span class="item-name">${esc(ex.name)}</span>
-        <input type="number" min="1" max="10" value="${it.sets}" title="Serie"> <span class="x">×</span>
-        <input type="number" min="${amountRange(ex).min}" max="${amountRange(ex).max}" step="${amountRange(ex).step}" value="${it.reps}" title="${isTime(ex) ? 'Sekundy na serię' : ex.repsLabel ? `Ilość (${ex.repsLabel})` : 'Powtórzenia'}"><span class="x unit">${isTime(ex) ? 's' : ''}</span>
-        <button class="icon del" title="Usuń z treningu">✕</button>`;
-      const [setsIn, repsIn] = row.querySelectorAll('input');
-      setsIn.onchange = () => { it.sets = clampInt(setsIn.value, 1, 10); render(); };
-      repsIn.onchange = () => { it.reps = clampInt(repsIn.value, amountRange(ex).min, amountRange(ex).max); render(); };
-      row.querySelectorAll('input, .del').forEach((el) => el.addEventListener('click', (e) => e.stopPropagation()));
-      row.querySelector('.del').onclick = (e) => { e.stopPropagation(); w.items.splice(idx, 1); render(); };
-      row.onclick = (e) => { e.stopPropagation(); selected?.ex === ex ? closePanel() : selectExercise(ex, 'plan', { wid: w.id }); };
+        <div class="item-row" title="${open ? 'Zwiń' : 'Pokaż ćwiczenie i ustaw serie'}">
+          <span class="drag" title="Przeciągnij, aby zmienić kolejność" aria-label="Zmień kolejność">⋮⋮</span>
+          <span class="item-name">${esc(ex.name)}</span>
+          <span class="item-sum">${it.sets} × ${it.reps} ${unit}</span>
+          <span class="item-chev">${open ? '▴' : '▾'}</span>
+        </div>
+        ${open ? `<div class="item-edit">
+          <div class="ie-row"><span class="ie-lbl">Serie</span>
+            <button class="ie-step" data-f="sets" data-d="-1" ${it.sets <= 1 ? 'disabled' : ''} aria-label="Mniej serii">−</button>
+            <b class="ie-val" data-f="sets">${it.sets}</b>
+            <button class="ie-step" data-f="sets" data-d="1" ${it.sets >= 10 ? 'disabled' : ''} aria-label="Więcej serii">+</button></div>
+          <div class="ie-row"><span class="ie-lbl">${isTime(ex) ? 'Sekundy' : ex.repsLabel ? ex.repsLabel[0].toUpperCase() + ex.repsLabel.slice(1) : 'Powtórzenia'}</span>
+            <button class="ie-step" data-f="reps" data-d="-${r.step}" ${it.reps <= r.min ? 'disabled' : ''} aria-label="Mniej">−</button>
+            <b class="ie-val" data-f="reps">${it.reps}</b>
+            <button class="ie-step" data-f="reps" data-d="${r.step}" ${it.reps >= r.max ? 'disabled' : ''} aria-label="Więcej">+</button></div>
+          <div class="ie-chips">${quick.map((v) => `<button class="chip ie-q${v === it.reps ? ' on' : ''}" data-v="${v}">${v}${isTime(ex) ? ' s' : ''}</button>`).join('')}</div>
+          <div class="ie-foot"><button class="link small ie-del">Usuń z treningu</button></div>
+        </div>` : ''}`;
+      row.querySelector('.item-row').onclick = (e) => {
+        e.stopPropagation();
+        if (open) { editKey = null; closePanel(); render(); return; }
+        editKey = key; selectExercise(ex, 'plan', { wid: w.id });
+      };
+      const ed = row.querySelector('.item-edit');
+      if (ed) {
+        ed.addEventListener('click', (e) => e.stopPropagation());
+        ed.querySelectorAll('.ie-step').forEach((b) => { b.onclick = () => {
+          const f = b.dataset.f, d = +b.dataset.d;
+          it[f] = f === 'sets' ? Math.min(10, Math.max(1, it.sets + d)) : Math.min(r.max, Math.max(r.min, it.reps + d));
+          render();
+        }; });
+        ed.querySelectorAll('.ie-q').forEach((b) => { b.onclick = () => { it.reps = +b.dataset.v; render(); }; });
+        ed.querySelector('.ie-del').onclick = () => { w.items.splice(idx, 1); editKey = null; if (selected?.ex === ex) closePanel(); render(); };
+      }
       list.appendChild(row);
     });
     // kolejność ćwiczeń: przeciąganie za uchwyt ⋮⋮
@@ -625,6 +652,7 @@ function cameraFor(anim, pos = anim.cameraPosition) {
 
 function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false } = {}) {
   // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
+  if (editKey && !editKey.endsWith(':' + ex.id)) editKey = null;   // rozwinięty panel w planie należy do innego ćwiczenia
   if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
   const anim = animFor(ex);
   updateStressMarkers([], 0, 0);
@@ -658,6 +686,7 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
   render();
 }
 function deselect() {
+  editKey = null;
   if (!selected) return;
   selected = null;
   player.state.frozen = false;

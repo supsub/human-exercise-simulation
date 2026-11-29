@@ -131,8 +131,10 @@ const tests = {
     check(data().workouts[0].items[0].reps === 30, `deska dodana z ilością ${data().workouts[0].items[0].reps} zamiast 30 s`);
     $('#picker-close').click();
     await waitFor(() => $('#plan-days [data-ex]'), 'deska w planie');
-    const row = $('#plan-days [data-ex]');
-    check(row.querySelector('input[title^="Sekundy"]') && /\bs\b/.test(row.textContent), 'w planie brak jednostki sekund przy desce');
+    check(/3 × 30 s/.test($('#plan-days [data-ex] .item-sum').textContent), `w planie brak „3 × 30 s” przy desce: ${$('#plan-days [data-ex] .item-sum').textContent}`);
+    $('#plan-days [data-ex] .item-row').click();
+    await waitFor(() => /Sekundy/.test($('#plan-days .item-edit')?.textContent ?? ''), 'panel desky z „Sekundy”');
+    check(/30 s/.test($('#plan-days .ie-chips').textContent), 'szybkie wartości desky bez sekund');
   },
   async 'kalendarz: dni z treningami z planu, kliknięty dzień pokazuje swój trening'() {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
@@ -306,7 +308,7 @@ const tests = {
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'leg_press', sets: 3, reps: 10 }] }], currentId: 'g1' })));
     await waitFor(() => $('#plan-days [data-ex="leg_press"]'), 'plan');
     // plan: suwnica → zamienniki → podgląd przysiadu → „Zamień” w treningu planu
-    $('#plan-days [data-ex="leg_press"]').click();
+    $('#plan-days [data-ex="leg_press"] .item-row').click();
     await waitFor(() => $('.alt-toggle'), 'przycisk „Zamienniki”');
     $('.alt-toggle').click();
     await waitFor(() => doc().querySelectorAll('#d-alts .alt-row').length >= 3, 'lista zamienników');
@@ -380,7 +382,7 @@ const tests = {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'pushup', sets: 3, reps: 10 }, { exId: 'side_plank', sets: 2, reps: 30 }] }], currentId: 'g1' })));
     await waitFor(() => $('#plan-days [data-ex="pushup"]'), 'plan');
-    $('#plan-days [data-ex="pushup"]').click();
+    $('#plan-days [data-ex="pushup"] .item-row').click();
     await waitFor(() => visible('#load-switch'), 'przełącznik obciążenia na modelu przy pompkach');
     check($('#picker-detail').dataset.anim === 'pushup', 'na start nie zwykła pompka');
     $('#load-switch .ses-load-b[data-w="1"]').click();
@@ -393,7 +395,7 @@ const tests = {
     const missing = cat.CATALOG.filter((e) => cat.loadOf(e) === 'body' && e.animated && !exs.WEIGHTED[e.id]).map((e) => e.id);
     check(!missing.length, `brak wariantu z obciążeniem na modelu: ${missing.join(', ')}`);
     // deski bokiem się nie dociąża – bez przełącznika
-    $('#plan-days [data-ex="side_plank"]').click();
+    $('#plan-days [data-ex="side_plank"] .item-row').click();
     await waitFor(() => /Deska bokiem/.test($('#pb-name')?.textContent ?? ''), 'deska bokiem');
     check(!visible('#load-switch'), 'deska bokiem ma przełącznik obciążenia');
   },
@@ -447,6 +449,35 @@ const tests = {
     rows()[0].querySelector('.drag').click();
     await sleep(100);
     check(!visible('#picker-detail'), 'stuknięcie uchwytu otworzyło ćwiczenie');
+  },
+  async 'plan: stuknięcie ćwiczenia – panel z przyciskami serii i powtórzeń (bez wpisywania), jeden naraz'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'plank', sets: 2, reps: 45 }] }], currentId: 'g1' })));
+    await waitFor(() => $('#plan-days [data-ex="bench"] .item-row'), 'plan');
+    check(!$('#plan-days .item input'), 'w planie dalej są pola do wpisywania');
+    check(/3 × 8 powt\./.test($('#plan-days [data-ex="bench"] .item-sum').textContent), 'brak skrótu „3 × 8 powt.”');
+    const it = () => data().workouts[0].items;
+    $('#plan-days [data-ex="bench"] .item-row').click();
+    await waitFor(() => $('#plan-days [data-ex="bench"] .item-edit') && /Wyciskanie/.test($('#pb-name')?.textContent ?? ''), 'panel wyciskania + model');
+    const step = (f, d) => $(`#plan-days .item-edit .ie-step[data-f="${f}"][data-d="${d}"]`).click();
+    step('sets', '1');
+    await waitFor(() => it()[0].sets === 4, '+ serię');
+    step('reps', '1'); await waitFor(() => it()[0].reps === 9, '+ powtórzenie');
+    step('reps', '-1'); await waitFor(() => it()[0].reps === 8, '− powtórzenie');
+    $('#plan-days .ie-q[data-v="12"]').click();
+    await waitFor(() => it()[0].reps === 12 && $('#plan-days .ie-q.on[data-v="12"]'), 'szybka wartość 12');
+    check(/4 × 12 powt\./.test($('#plan-days [data-ex="bench"] .item-sum').textContent), 'skrót nie pokazuje „4 × 12”');
+    // drugie ćwiczenie: poprzednie się zwija, deska w sekundach co 5
+    $('#plan-days [data-ex="plank"] .item-row').click();
+    await waitFor(() => $('#plan-days [data-ex="plank"] .item-edit') && !$('#plan-days [data-ex="bench"] .item-edit'), 'rozwinięta tylko deska');
+    step('reps', '5'); await waitFor(() => it()[1].reps === 50, 'deska +5 s');
+    // ponowne stuknięcie zwija; „Usuń z treningu”
+    $('#plan-days [data-ex="plank"] .item-row').click();
+    await waitFor(() => !$('#plan-days .item-edit'), 'ponowne stuknięcie zwija');
+    $('#plan-days [data-ex="plank"] .item-row').click();
+    await waitFor(() => $('#plan-days .ie-del'), 'panel desky (2)');
+    $('#plan-days .ie-del').click();
+    await waitFor(() => it().length === 1 && !$('#plan-days [data-ex="plank"]'), 'usunięcie z treningu');
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -605,7 +636,7 @@ const tests = {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'calf_raise', sets: 3, reps: 15 }] }], currentId: 'g1' })));
     await waitFor(() => !visible('#app-loading') && $('#plan-days [data-ex="calf_raise"]'), 'plan ze wspięciami');
-    $('#plan-days [data-ex="calf_raise"]').click();
+    $('#plan-days [data-ex="calf_raise"] .item-row').click();
     await waitFor(() => visible('#pb-chips'), 'pasek ćwiczenia pod modelem');
     check(visible('#load-switch'), 'na telefonie w trybie Plan nie widać przełącznika obciążenia (bez otwierania opisu)');
     $('#load-switch .ses-load-b[data-w="1"]').click();
@@ -617,7 +648,7 @@ const tests = {
       workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'squat', sets: 3, reps: 10 }] }], currentId: 'g1' })));
     await waitFor(() => !visible('#app-loading') && $('#plan-days .day-card'), 'plan z treningiem');
     await waitFor(() => $('#plan-days [data-ex]'), 'plan z ćwiczeniem').catch((e) => { throw new Error(`${e.message} (loader: ${visible('#app-loading')}, plan: ${$('#plan-select')?.selectedOptions[0]?.textContent}, wiersze: ${$('#plan-days')?.innerText.slice(0, 120)})`); });
-    $('#plan-days [data-ex]').click();
+    $('#plan-days [data-ex] .item-row').click();
     await waitFor(() => visible('#pb-chips'), 'pasek ćwiczenia pod modelem');
     check(visible('#mobile-tabs'), 'ćwiczenie z planu: plan widoczny, a zakładek Plan/Analiza nie ma');
     $('#pb-chips button').click();
