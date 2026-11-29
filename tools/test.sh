@@ -18,8 +18,12 @@ for k in $(seq 0 $((P - 1))); do JOBS+=("$URL/tools/sheet.html?check&part=$k/$P#
 start=$(date +%s)
 out=$(TIMEOUT=${TIMEOUT:-150} python3 tools/run_pages.py "${JOBS[@]}"); status=$?
 echo "$out"
-# na GitHubie: każdy błąd jako adnotacja (widoczna przy przebiegu, także bez dostępu do logów)
-[ -n "$GITHUB_ACTIONS" ] && echo "$out" | grep -E '^(✘|BŁĘDY|BRAK)|cm \(t=|ponad zakres|chwyt' | sed 's/^/::error title=Testy::/'
+# na GitHubie: każdy błąd jako adnotacja (widoczna przy przebiegu, także bez dostępu do logów).
+# Błędy to: nieudane scenariusze (✘), podsumowania BŁĘDY / BRAK WYNIKU oraz linie testu fizyki – te zaczynają się od id
+# ćwiczenia, po którym jest „[wariant] …” albo „chwyt: …”. Zaliczone scenariusze (✔) nigdy nie są adnotacją,
+# nawet gdy w nazwie mają słowo z opisu błędu (np. „uchwyt”).
+ANNOTATE='^(✘|BŁĘDY|BRAK)|^[a-z0-9_]+ (\[[^]]+\] |chwyt: )'
+[ -n "$GITHUB_ACTIONS" ] && echo "$out" | grep -E "$ANNOTATE" | sed 's/^/::error title=Testy::/'
 echo "czas: $(( $(date +%s) - start )) s"
 [ $status = 0 ] && echo "WSZYSTKO OK" || echo "SĄ BŁĘDY – nie wdrażać"
 exit $status
