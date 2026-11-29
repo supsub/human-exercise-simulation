@@ -334,9 +334,15 @@ export function showTooltip(hit, extraHtml) {
   const m = MUSCLE_BY_ID[hit.id];
   tooltip.hidden = false;
   tooltip.classList.toggle('docked', touch);
-  tooltip.style.left = touch ? '' : hit.x + 14 + 'px';
-  tooltip.style.top = touch ? '' : hit.y + 14 + 'px';
   tooltip.innerHTML = `<b>${m.name}</b><br><i>${m.latin}</i>${extraHtml ? '<br>' + extraHtml : ''}`;
+  if (touch) { tooltip.style.left = tooltip.style.top = ''; return; }
+  // obok kursora, ale w całości na ekranie: przy prawej / dolnej krawędzi – po drugiej stronie kursora
+  const w = tooltip.offsetWidth, h = tooltip.offsetHeight, M = 8;
+  let x = hit.x + 14, y = hit.y + 14;
+  if (x + w > innerWidth - M) x = hit.x - 14 - w;
+  if (y + h > innerHeight - M) y = hit.y - 14 - h;
+  tooltip.style.left = Math.max(M, Math.min(x, innerWidth - w - M)) + 'px';
+  tooltip.style.top = Math.max(M, Math.min(y, innerHeight - h - M)) + 'px';
 }
 
 // ---------- Pętla ----------

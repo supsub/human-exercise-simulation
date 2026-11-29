@@ -618,6 +618,23 @@ const tests = {
     for (let i = 0; i < chips().length; i++) { chips()[i].click(); await waitFor(() => chips()[i].classList.contains('cur'), `ćwiczenie ${i + 1}`); hs.push(Math.round($('#d-alts .alt-cmp').getBoundingClientRect().height)); }
     check(new Set(hs).size === 1, `wysokość porównania skacze między ćwiczeniami: ${hs.join(', ')} px`);
   },
+  async 'opis mięśnia po najechaniu: nad panelami i w całości na ekranie (także przy prawej krawędzi)'() {
+    await open();
+    await waitFor(() => !visible('#app-loading'), 'start');
+    const scene = await win().eval(`import('${win().location.origin}/src/scene.js')`);   // ten sam moduł co w aplikacji
+    const W = win().innerWidth, H = win().innerHeight;
+    for (const [x, y] of [[W - 10, 120], [20, H - 10], [W / 2, H / 2]]) {
+      scene.showTooltip({ id: 'pec_stern', x, y }, 'W tym ćwiczeniu pracuje najmocniej – to główny cel ćwiczenia');
+      const r = $('#tooltip').getBoundingClientRect();
+      check(r.left >= 0 && r.top >= 0 && r.right <= W && r.bottom <= H, `opis mięśnia wychodzi poza ekran przy (${x}, ${y}): ${Math.round(r.left)}–${Math.round(r.right)} × ${Math.round(r.top)}–${Math.round(r.bottom)} (ekran ${W}×${H})`);
+    }
+    const z = (sel) => +getComputedStyle($(sel)).zIndex || 0, zt = +win().getComputedStyle($('#tooltip')).zIndex;
+    for (const sel of ['#picker', '.plan-right', '#player-bar', '#load-switch']) {
+      const zs = +win().getComputedStyle($(sel)).zIndex || 0;
+      check(zt > zs, `opis mięśnia (z-index ${zt}) jest pod ${sel} (z-index ${zs})`);
+    }
+    scene.showTooltip(null);
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({
