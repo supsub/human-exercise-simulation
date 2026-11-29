@@ -1,6 +1,11 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "Dodać plan ułożony bez logowania?": "Add the plan you made before signing in?",
+  "Na koncie masz już plany. Plan „{name}” ({n} ćw.), ułożony przed zalogowaniem, możesz dodać do konta – inaczej zostanie pominięty.": "Your account already has plans. The plan “{name}” ({n} ex.), made before you signed in, can be added to your account – otherwise it will be skipped.",
+  "Dodaj do konta": "Add to account",
+  "Pomiń": "Skip",
+  "{name} (bez logowania)": "{name} (before sign-in)",
   "Wyślij": "Send",
   "e-mail (lokalna baza testowa)": "e-mail (local test database)",
   "obecne": "current",

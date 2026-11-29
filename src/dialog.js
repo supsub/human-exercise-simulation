@@ -43,4 +43,4 @@ function open({ title, text = '', input = null, ok = 'OK', cancel = t('Anuluj'),
 
 export const askText = (title, value = '', { ok = t('Zapisz'), placeholder = '', text = '' } = {}) =>
   open({ title, text, input: { value, placeholder }, ok });
-export const askConfirm = (title, text = '', { ok = t('Usuń'), danger = true } = {}) => open({ title, text, ok, danger });
+export const askConfirm = (title, text = '', { ok = t('Usuń'), cancel = t('Anuluj'), danger = true } = {}) => open({ title, text, ok, cancel, danger });

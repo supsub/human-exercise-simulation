@@ -76,6 +76,44 @@ function merge(remote, local) {
   return out;
 }
 
+// Plan ułożony przed zalogowaniem: przy logowaniu na konto, które ma już plany, nie znika po cichu – pytamy, czy dołączyć go do konta.
+// Liczy się tylko plan z treścią (ćwiczenia w treningach albo zapisane treningi dnia); pusty domyślny plan gościa pomijamy.
+function guestContent(local) {
+  const has = (p) => p.variants.some((id) => local.workouts.find((w) => w.id === id)?.items.length);
+  const plans = local.plans.filter(has);
+  return plans.length ? plans : null;
+}
+function withGuest(remote, local, plans) {
+  const out = { ...remote, plans: [...remote.plans], workouts: [...remote.workouts], sessions: mergeSessions(remote.sessions, local.sessions) };
+  const pNames = new Set(out.plans.map((p) => p.name)), wNames = new Set(out.workouts.map((w) => w.name)), wIds = new Set(out.workouts.map((w) => w.id));
+  // ta sama nazwa co na koncie → dopisek, żeby się nie myliło („Mój plan (bez logowania)”)
+  const name = (n, set) => { let x = n, k = 1; while (set.has(x)) x = t('{name} (bez logowania)', { name: n }) + (k++ > 1 ? ` ${k - 1}` : ''); set.add(x); return x; };
+  const added = [];
+  for (const p of plans) {
+    const np = { ...p, name: name(p.name, pNames) };
+    out.plans.push(np); added.push(np.id);
+    for (const id of p.variants) {
+      const w = local.workouts.find((x) => x.id === id);
+      if (w && !wIds.has(w.id)) { out.workouts.push({ ...w, name: name(w.name, wNames) }); wIds.add(w.id); }
+    }
+  }
+  return { data: out, added };
+}
+async function offerGuest(local) {
+  const plans = guestContent(local);
+  if (!plans || !user || leaving) return;
+  const exs = plans.reduce((n, p) => n + p.variants.reduce((m, id) => m + (local.workouts.find((w) => w.id === id)?.items.length ?? 0), 0), 0);
+  const ok = await askConfirm(t('Dodać plan ułożony bez logowania?'),
+    t('Na koncie masz już plany. Plan „{name}” ({n} ćw.), ułożony przed zalogowaniem, możesz dodać do konta – inaczej zostanie pominięty.', { name: plans.map((p) => p.name).join('”, „'), n: exs }),
+    { ok: t('Dodaj do konta'), cancel: t('Pomiń'), danger: false });
+  if (!ok || !user || leaving) return;
+  const cur = planner.getData();
+  const { data, added } = withGuest({ plans: cur.plans, workouts: cur.workouts, sessions: cur.sessions ?? [], active: cur.active ?? [] }, local, plans);
+  planner.setData(data);
+  planner.selectPlan(added[0]);
+  push(true);
+}
+
 async function pull() {
   if (!user || leaving) return;
   if (busy) { again = true; return; }   // trwa inna wymiana – sprawdzimy ponownie zaraz po niej
@@ -96,6 +134,8 @@ async function pull() {
       // do pustego konta trafia to, co ułożono jako gość. Niewysłane zmiany z tego samego konta są scalane.
       const fresh = { ...row.data, v: DATA_V, sessions: row.data.sessions ?? [], active: row.data.active ?? [], settings: row.data.settings ?? local.settings };
       const next = dirty ? merge(row.data, local) : !known && !row.data.plans?.length ? merge(row.data, local) : fresh;
+      // logowanie z trybu gościa na konto z planami: plan gościa z treścią – pytanie po wczytaniu konta (nie znika po cichu)
+      if (next === fresh && !known && guestContent(local)) setTimeout(() => offerGuest(local), 400);
       // kopia zapasowa planów z tej przeglądarki, zanim zastąpią je dane z konta (hes.backup – do ręcznego odzyskania)
       if (local.plans.length && canon({ plans: next.plans, workouts: next.workouts }) !== canon({ plans: local.plans, workouts: local.workouts })) localStorage.setItem('hes.backup', JSON.stringify({ at: new Date().toISOString(), data: local }));
       setMeta({ uid: user.id, at: row.updated_at, sent: canon(row.data) });

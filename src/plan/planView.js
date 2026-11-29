@@ -181,6 +181,7 @@ export function setData(data) {
   if (focusId && !workout(focusId)) focusId = null;
   render();
 }
+export function selectPlan(id) { if (store.plans.some((p) => p.id === id)) { store.currentId = id; focusId = null; render(); } }
 export const onSave = (fn) => saveListeners.push(fn);
 const plan = () => store.plans.find((p) => p.id === store.currentId) ?? store.plans[0];
 const workout = (id) => store.workouts.find((w) => w.id === id);

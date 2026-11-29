@@ -932,11 +932,42 @@ const tests = {
     let shownGuest = false;
     const iv = setInterval(() => { try { if (!visible('#app-loading') && $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój plan') shownGuest = true; } catch { /* */ } }, 20);
     await waitFor(() => $('#plan-select')?.selectedOptions[0]?.textContent === 'Plan z konta' && !visible('#app-loading'), 'plany z konta po zalogowaniu');
+    // gość dodał ćwiczenie – aplikacja pyta, czy dołączyć ten plan do konta; tu: „Pomiń”
+    await waitFor(() => /bez logowania/.test($('.dlg-back')?.textContent ?? ''), 'pytanie o plan ułożony bez logowania');
+    $('.dlg-cancel').click();
     await sleep(1000); clearInterval(iv);
     check(!shownGuest, 'po zalogowaniu przez chwilę widać plan gościa');
     check($('#plan-select').selectedOptions[0]?.textContent === 'Plan z konta', 'po chwili znów widać plan gościa');
     check(![...$('#plan-select').options].some((o) => o.textContent === 'Mój plan'), 'plan gościa dołączony do konta z planami');
     check(!srv.posts.some((d) => d.plans.some((p) => p.name === 'Mój plan')), 'plan gościa wysłany na konto');
+  },
+  async 'logowanie na konto z planami: plan ułożony bez logowania – „Dodaj do konta” dołącza go (pusty plan gościa bez pytania)'() {
+    const srv = fakeServer();
+    await open(() => {
+      localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan z konta', sessions: 3, variants: ['gw'], days: null }],
+        workouts: [{ id: 'gw', name: 'Konto A', items: [{ exId: 'squat', sets: 3, reps: 10 }, { exId: 'plank', sets: 2, reps: 30 }] }], currentId: 'g1' }));
+      localStorage.setItem(AUTH + '-code-verifier', JSON.stringify('weryfikator'));
+    }, srv.mock, '?code=kod-z-google');
+    await waitFor(() => /bez logowania/.test($('.dlg-back')?.textContent ?? ''), 'pytanie o plan ułożony bez logowania');
+    check(/2 ćw\./.test($('.dlg-back').textContent), `w pytaniu brak liczby ćwiczeń: ${$('.dlg-back').textContent}`);
+    $('.dlg-ok').click();
+    // ta sama nazwa co plan na koncie → dopisek „(bez logowania)”; plan wybrany i zapisany na koncie
+    await waitFor(() => srv.row?.data.plans.some((p) => p.name === 'Plan z konta (bez logowania)'), 'plan gościa zapisany na koncie');
+    check(srv.row.data.plans.some((p) => p.name === 'Plan z konta') && srv.row.data.plans.length === 2, 'plan z konta zniknął albo zdublowany');
+    const gp = srv.row.data.plans.find((p) => p.name === 'Plan z konta (bez logowania)'), gw = srv.row.data.workouts.find((w) => w.id === gp.variants[0]);
+    check(gw?.items.length === 2 && gw.name === 'Konto A (bez logowania)', `treningi planu gościa nie przeszły na konto: ${JSON.stringify(gw)}`);
+    check($('#plan-select').selectedOptions[0]?.textContent === 'Plan z konta (bez logowania)', 'dołączony plan nie jest wybrany');
+  },
+  async 'logowanie na konto z planami: pusty domyślny plan gościa – bez pytania i bez dołączania'() {
+    const srv = fakeServer();
+    await open(() => {
+      localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening A', items: [] }], currentId: 'g1' }));
+      localStorage.setItem(AUTH + '-code-verifier', JSON.stringify('weryfikator'));
+    }, srv.mock, '?code=kod-z-google');
+    await waitFor(() => $('#plan-select')?.selectedOptions[0]?.textContent === 'Plan z konta' && !visible('#app-loading'), 'plany z konta');
+    await sleep(900);
+    check(!$('.dlg-back'), 'pytanie o pusty plan gościa');
+    check(![...$('#plan-select').options].some((o) => o.textContent === 'Mój plan'), 'pusty plan gościa dołączony do konta');
   },
   async 'logowanie na nowe konto: plan ułożony jako gość trafia na konto'() {
     const srv = fakeServer(); srv.row = null;
