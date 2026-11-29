@@ -517,6 +517,7 @@ const tests = {
     await open(() => localStorage.setItem('hes.lang', 'pl'));
     await waitFor(() => !visible('#app-loading') && /Treningów w tygodniu/.test(doc().body.innerText), 'start po polsku');
     check($('#lang-switch [data-lang="pl"]').getAttribute('aria-checked') === 'true', 'przełącznik nie pokazuje polskiego');
+    check([...doc().querySelectorAll('#lang-switch button')].every((b) => b.querySelector('svg.flag') && !b.textContent.trim() && b.getAttribute('aria-label')), 'język: przyciski nie są flagami (z nazwą dla czytników ekranu)');
     $('#settings-open').click();
     const reloaded = new Promise((r) => (frame.onload = r));
     $('#lang-switch [data-lang="en"]').click();

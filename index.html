@@ -188,11 +188,12 @@
         <button type="button" role="radio" data-sex="f" data-i18n="Kobieta">Kobieta</button>
       </div>
     </div>
+    <!-- język: flagi (zrozumiałe w każdym języku); nazwa języka w podpowiedzi i dla czytników ekranu -->
     <div class="menu-row">
-      <span data-i18n="Język">Język</span>
-      <div id="lang-switch" class="seg" role="radiogroup" aria-label="Język" data-i18n-aria="Język">
-        <button type="button" role="radio" data-lang="pl">Polski</button>
-        <button type="button" role="radio" data-lang="en">English</button>
+      <span class="lang-ico" title="Język" data-i18n-title="Język" aria-hidden="true">🌐</span>
+      <div id="lang-switch" class="seg lang-switch" role="radiogroup" aria-label="Język" data-i18n-aria="Język">
+        <button type="button" role="radio" data-lang="pl" title="Polski" aria-label="Polski"><svg class="flag" viewBox="0 0 16 10" aria-hidden="true"><rect width="16" height="5" fill="#fff"/><rect y="5" width="16" height="5" fill="#dc143c"/></svg></button>
+        <button type="button" role="radio" data-lang="en" title="English" aria-label="English"><svg class="flag" viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-c"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-c)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#fff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg></button>
       </div>
     </div>
     <button id="face-open" class="menu-item" data-i18n="🙂 Twoja twarz na modelu">🙂 Twoja twarz na modelu</button>
