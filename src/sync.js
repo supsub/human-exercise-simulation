@@ -97,6 +97,12 @@ function withGuest(remote, local, plans) {
       if (w && !wIds.has(w.id)) { out.workouts.push({ ...w, name: name(w.name, wNames) }); wIds.add(w.id); }
     }
   }
+  // kalendarz gościa: „realizuję plan X od dnia…” dla dołączonych planów – na wspólną oś czasu z kontem
+  // (ten sam dzień startu → wygrywa plan gościa; np. konto: A od 1.11, gość: Mój plan od 25.11 → do 24.11 A, potem Mój plan)
+  const mine = (local.active ?? []).filter((x) => added.includes(x.planId));
+  const byFrom = new Map((remote.active ?? []).map((x) => [x.from, x]));
+  for (const x of mine) byFrom.set(x.from, { planId: x.planId, from: x.from });
+  out.active = [...byFrom.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
   return { data: out, added };
 }
 async function offerGuest(local) {
