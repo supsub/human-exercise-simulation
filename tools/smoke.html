@@ -511,7 +511,8 @@ const tests = {
     const before = det.scrollTop;
     $('#d-alts .alt-arrow[data-d="1"]').click();
     await waitFor(() => !/Wyciskanie sztangi/.test($('#pb-name').textContent), 'strzałka › po przewinięciu');
-    check(Math.abs(det.scrollTop - before) < 30 && pinned(), `przeskoczenie na zamiennik przewinęło widok (było ${before}, jest ${det.scrollTop})`);
+    // (lista mięśni pod figurą ma różną długość – przy przewinięciu do samego dołu przeglądarka może przyciąć pozycję o kilkadziesiąt px; błąd to powrót na górę)
+    check(det.scrollTop >= before - 80 && det.scrollTop > 40 && pinned(), `przeskoczenie na zamiennik przewinęło widok (było ${before}, jest ${det.scrollTop})`);
   },
   async 'język: przełącznik w ustawieniach (Polski / English), wybór zostaje po odświeżeniu'() {
     await open(() => localStorage.setItem('hes.lang', 'pl'));
@@ -612,6 +613,10 @@ const tests = {
     const min = Math.min(...pos);
     check(min >= start - 5, `pasek wrócił do początku i przewijał od nowa (z ${Math.round(start)} spadł do ${Math.round(min)}, potem ${Math.round(strip().scrollLeft)})`);
     check(chips()[5].classList.contains('cur') && strip().scrollLeft >= start, 'szóste nie jest wybrane / pasek nie przesunął się w prawo');
+    // ramka porównania („więcej / mniej”) ma tę samą wysokość dla każdego ćwiczenia na pasku – nic nie przeskakuje
+    const hs = [];
+    for (let i = 0; i < chips().length; i++) { chips()[i].click(); await waitFor(() => chips()[i].classList.contains('cur'), `ćwiczenie ${i + 1}`); hs.push(Math.round($('#d-alts .alt-cmp').getBoundingClientRect().height)); }
+    check(new Set(hs).size === 1, `wysokość porównania skacze między ćwiczeniami: ${hs.join(', ')} px`);
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

@@ -794,13 +794,18 @@ function renderAlternatives() {
         <b>${esc(a.name)}</b><span>${k === 0 ? T('obecne') : esc(T(a.equipment))}</span></button>`).join('')}</div>
       <button class="alt-arrow" data-d="1" ${at === list.length - 1 ? 'disabled' : ''} aria-label="${T('Następne')}">›</button>
     </div>
-    <div class="alt-cmp">${cur === base
-      ? `<span class="muted small">${T('Przesuń pasek albo stuknij ›, żeby zobaczyć zamienniki na modelu ({n}).', { n: alts.length })}</span>`
-      : `<div class="alt-cmp-txt"><span class="muted small">${curAlt.sim >= 0.85 ? T('Prawie te same mięśnie') : T('Podobne mięśnie')}${cur.equipment !== base.equipment ? ` · <span class="alt-eq">${T('inny sprzęt:')} ${esc(T(cur.equipment))}</span>` : ''}</span>
-          ${diff.more.length ? `<span class="alt-more">▲ ${T('więcej:')} ${diff.more.map(T).join(', ')}</span>` : ''}
-          ${diff.less.length ? `<span class="alt-less">▼ ${T('mniej:')} ${diff.less.map(T).join(', ')}</span>` : ''}
-          ${!diff.more.length && !diff.less.length ? `<span class="small">${T('praktycznie te same proporcje pracy mięśni')}</span>` : ''}</div>
-        ${tg ? tg.has(cur.id) ? `<span class="muted small">${T('już jest w treningu')}</span>` : `<button class="alt-swap" title="${tg.kind === 'session' ? T('Podmień {a} na to ćwiczenie (tylko w tym dniu)', { a: esc(base.name) }) : T('Podmień {a} na to ćwiczenie w treningu {w}', { a: esc(base.name), w: esc(tg.label) })}">${T('Zamień')}</button>` : ''}`}
+    <div class="alt-cmp">${(() => {
+      // zawsze trzy linie o stałej wysokości (podobieństwo · więcej · mniej) – ramka nie przeskakuje między ćwiczeniami
+      const line = (cls, html, title = '') => `<span class="alt-line ${cls}"${title ? ` title="${esc(title)}"` : ''}>${html}</span>`;
+      if (cur === base) return `<div class="alt-cmp-txt">${line('muted small alt-hint', T('Przesuń pasek albo stuknij ›, żeby zobaczyć zamienniki na modelu ({n}).', { n: alts.length }))}</div>`;
+      const more = diff.more.map(T).join(', '), less = diff.less.map(T).join(', ');
+      const same = !more && !less;
+      return `<div class="alt-cmp-txt">
+          ${line('muted small', `${curAlt.sim >= 0.85 ? T('Prawie te same mięśnie') : T('Podobne mięśnie')}${cur.equipment !== base.equipment ? ` · <span class="alt-eq" title="${T('inny sprzęt:')} ${esc(T(cur.equipment))}">⇄ ${esc(T(cur.equipment))}</span>` : ''}`)}
+          ${same ? line('small alt-same', T('praktycznie te same proporcje pracy mięśni')) + line('', '&nbsp;')
+            : line(`alt-more${more ? '' : ' none'}`, `▲ ${T('więcej:')} ${more || '—'}`, more) + line(`alt-less${less ? '' : ' none'}`, `▼ ${T('mniej:')} ${less || '—'}`, less)}</div>
+        ${tg ? tg.has(cur.id) ? `<span class="muted small">${T('już jest w treningu')}</span>` : `<button class="alt-swap" title="${tg.kind === 'session' ? T('Podmień {a} na to ćwiczenie (tylko w tym dniu)', { a: esc(base.name) }) : T('Podmień {a} na to ćwiczenie w treningu {w}', { a: esc(base.name), w: esc(tg.label) })}">${T('Zamień')}</button>` : ''}`;
+    })()}
     </div>`
     : `<div class="muted small">${T('Brak ćwiczeń o podobnym działaniu w katalogu.')}</div>`;
   const go = (a) => selectExercise(a, selected.from, a === base ? { alts: true, keepSec: true } : { alts: base });

@@ -687,3 +687,10 @@ body.guest .guest-bar { display: block; }
 .lang-switch button[aria-checked="true"] { background: rgba(79,179,255,.22); box-shadow: inset 0 0 0 1px var(--accent); }
 .lang-switch button[aria-checked="true"] .flag { opacity: 1; transform: scale(1.06); }
 .lang-switch button:hover .flag { opacity: .9; }
+
+/* porównanie zamiennika: stała wysokość – trzy linie po jednej, długi tekst skrócony „…” (pełny w podpowiedzi) */
+.alt-cmp { min-height: 0; height: calc(3 * 1.4em + 6px); font-size: 13px; }
+.alt-cmp-txt { display: grid; grid-template-rows: repeat(3, 1.4em); gap: 0; align-content: center; line-height: 1.4em; }
+.alt-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.alt-line.none { opacity: .45; }
+.alt-hint { grid-row: span 3; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; align-self: center; }
