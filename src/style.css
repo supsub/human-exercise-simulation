@@ -718,3 +718,7 @@ body.guest .guest-bar { display: block; }
 .g-m.sel { background: rgba(79,179,255,.16); box-shadow: inset 2px 0 0 var(--accent); }
 .g-add { align-self: flex-start; margin: 4px 0 2px; font-size: 12px; }
 .g-m + .g-add { margin: 2px 0 6px 6px; }
+/* mięsień głęboki w szczegółach partii – rozróżnialny na pierwszy rzut oka (kolory jak widok „przez skórę” na modelu) */
+.g-m.deep { background: rgba(140,190,255,.09); box-shadow: inset 2px 0 0 rgba(223,240,255,.0); border-left: 2px dashed rgba(190,225,255,.55); padding-left: 6px; }
+.g-m.deep .g-m-name { color: #cfe6ff; font-style: italic; }
+.g-m.deep.sel { background: rgba(140,190,255,.2); }

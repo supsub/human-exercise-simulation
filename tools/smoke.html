@@ -686,6 +686,8 @@ const tests = {
     $('#plan-groups .g-row[data-group="Core"]').click();
     await waitFor(() => sc.deepVisible('iliopsoas'), 'biodrowo-lędźwiowy widoczny na modelu po wskazaniu partii „Core”');
     check($('#plan-groups .g-m[data-id="iliopsoas"] .g-deep'), 'brak oznaczenia „głęboki” w szczegółach partii');
+    const bg = (sel) => win().getComputedStyle($(sel)).backgroundColor;
+    check($('#plan-groups .g-m.deep[data-id="iliopsoas"]') && bg('#plan-groups .g-m[data-id="iliopsoas"]') !== bg('#plan-groups .g-m[data-id="rectus_abdominis"]'), 'wiersz mięśnia głębokiego nie różni się kolorem od zwykłego');
     $('#plan-groups .g-row[data-group="Core"]').click();
     await waitFor(() => !sc.deepVisible('iliopsoas'), 'po zwinięciu – mięsień głęboki znika');
   },
