@@ -21,20 +21,26 @@ TIMEOUT = float(os.environ.get('TIMEOUT', '90'))
 # twardy limit całego przebiegu (tools/test.sh: 100 s od startu testów) – strony i ponowienia mieszczą się w nim
 DEADLINE = float(os.environ.get('DEADLINE', '0')) or None
 NET_RETRY = 'NET_RETRY'
+# serwery CI (GitHub Actions, Ubuntu 24.04 z ograniczonymi przestrzeniami nazw): piaskownica Chrome nie startuje – bez niej;
+# lokalnie zostaje (testy otwierają tylko naszą stronę i CDN)
+SANDBOX = ['--no-sandbox'] if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS') else []
 ATTEMPTS = 3
 
 
 def run(job, attempt=0):
     url, elem = job.rsplit('#', 1)
     prof = tempfile.mkdtemp(prefix='hes-test-')
+    err = open(os.path.join(prof, 'chrome.log'), 'w+')   # komunikaty Chrome – do opisu, gdy nie wystartuje
     proc = subprocess.Popen([CHROME, '--headless=new', f'--user-data-dir={prof}', '--remote-debugging-port=0', '--remote-allow-origins=*',
                              '--disable-gpu', '--enable-unsafe-swiftshader', '--no-first-run', '--no-default-browser-check',
-                             '--window-size=420,1400', 'about:blank'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                             *SANDBOX, '--window-size=420,1400', 'about:blank'], stdout=subprocess.DEVNULL, stderr=err)
     t0 = time.time()
     try:
         port_file = os.path.join(prof, 'DevToolsActivePort')
         while not os.path.exists(port_file) or not open(port_file).read().strip():
-            if time.time() - t0 > 20: return url, 'BRAK WYNIKU – Chrome nie wystartował'
+            if time.time() - t0 > 20 or proc.poll() is not None:
+                err.flush(); err.seek(0); tail = ' | '.join(l.strip() for l in err.read().splitlines()[-4:] if l.strip())[:400]
+                return url, f'BRAK WYNIKU – Chrome nie wystartował (kod {proc.poll()}; {tail or "brak komunikatów"})'
             time.sleep(0.05)
         port = open(port_file).read().split()[0]
         targets = json.load(urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list'))
@@ -78,7 +84,7 @@ def run(job, attempt=0):
     except Exception as e:  # noqa: BLE001 – każdy problem z przeglądarką to błąd testu
         return url, f'BRAK WYNIKU – {e}'
     finally:
-        proc.kill(); proc.wait()
+        proc.kill(); proc.wait(); err.close()
         shutil.rmtree(prof, ignore_errors=True)
 
 
