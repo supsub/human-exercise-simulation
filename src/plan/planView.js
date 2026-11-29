@@ -108,6 +108,18 @@ function showCurrentExercise(ses) {
 const openSession = () => (openSessionId && store.sessions?.find((x) => x.id === openSessionId)) || null;
 let listHover = null;       // ćwiczenie wskazane na liście (podgląd mięśni)
 let muscleHover = null;     // mięsień wskazany w panelu
+let groupHover = null;      // partia wskazana w analizie planu: { group, ids: Set } – podświetlona na modelu
+let groupOpen = null;       // partia rozwinięta w analizie (szczegóły: każdy jej mięsień)
+// partie z tyłu ciała: przy wskazaniu model obraca się tyłem (od przodu nie byłoby ich widać)
+const BACK_GROUPS = new Set(['Plecy', 'Tył ramienia', 'Dolny grzbiet', 'Pośladki', 'Tył uda']);
+const BACK_CAMERA = [[0, 1.25, -3.4], [0, 0.95, 0]];
+function hoverGroup(g, members) {
+  const was = groupHover && BACK_GROUPS.has(groupHover.group);
+  groupHover = g ? { group: g, ids: new Set(members) } : null;
+  const back = groupHover && BACK_GROUPS.has(g);
+  if (!selected && back !== was) flyCamera(...(back ? BACK_CAMERA : PLAN_CAMERA), { arc: true });
+  ui.groups.querySelectorAll('.g-row').forEach((r) => r.classList.toggle('hl', r.dataset.group === g));
+}
 let showNotes = localStorage.getItem('hes.mistakeNotes') !== '0';
 let display = Object.fromEntries(MUSCLES.map((m) => [m.id, 0]));
 
@@ -136,11 +148,6 @@ let guest = false;
 const needLogin = [];
 export const onNeedLogin = (fn) => needLogin.push(fn);
 export const isGuest = () => guest;
-function guestBlock() {
-  if (!guest) return false;
-  for (const fn of needLogin) fn();
-  return true;
-}
 // Tryb gościa: bez przykładowego planu – nowa osoba może swobodnie oglądać model i ćwiczenia; własny plan wymaga logowania.
 // Dawniej gość dostawał pusty „Mój plan” z „Trening A” – nietknięty taki plan usuwamy (to, co ktoś już ułożył, zostaje).
 const pristineGuest = (s) => s.plans.length === 1 && s.workouts.length <= 1 && s.workouts.every((w) => !w.items.length) && !(s.sessions ?? []).length
@@ -148,7 +155,12 @@ const pristineGuest = (s) => s.plans.length === 1 && s.workouts.length <= 1 && s
 export function setGuest(on) {
   if (guest === on) return;
   guest = on;
-  if (on && pristineGuest(store)) { store = { plans: [], workouts: [], sessions: [], active: [], currentId: null }; focusId = null; }
+  // jednorazowo (znacznik w przeglądarce): tylko dawny automatyczny plan – plan, który gość sam później utworzy
+  // z tymi samymi domyślnymi nazwami, nie może zniknąć po odświeżeniu
+  if (on && !localStorage.getItem('hes.noSeed')) {
+    if (pristineGuest(store)) { store = { plans: [], workouts: [], sessions: [], active: [], currentId: null }; focusId = null; }
+    localStorage.setItem('hes.noSeed', '1');
+  }
   if (started) render();
 }
 const contentJSON = () => JSON.stringify({ plans: store.plans, workouts: store.workouts, sessions: store.sessions ?? [], active: store.active ?? [] });
@@ -460,6 +472,7 @@ function renderAnalysis(p) {
   const SESSION_MAX = 8;
   const sessionStatus = (x) => (x < 1 ? { id: 'low', label: T('prawie nic') } : x < 2 ? { id: 'min', label: T('lekko') }
     : x <= 6 ? { id: 'ok', label: T('solidnie') } : { id: 'high', label: T('bardzo dużo') });
+  const vals = per ?? a.weekly;   // efektywne serie każdego mięśnia: wybrany trening albo cały tydzień
   const groups = per
     ? a.groups.map((g) => {
         const sets = g.members.reduce((t, id) => t + per[id], 0) / g.members.length;
@@ -473,15 +486,40 @@ function renderAnalysis(p) {
     : `${T('Tygodniowa objętość wg partii')} <span class="muted small">${T('(efektywne serie)')}</span>`;
   ui.groups.innerHTML = groups.map((g) => {
     const w = Math.min(100, (g.sets / (per ? SESSION_MAX : OPTIMAL_WEEKLY)) * 100);
-    return `<div class="g-row">
+    return `<div class="g-row" data-group="${esc(g.group)}" data-members="${g.members.join(',')}" title="${T('Pokaż tę partię na modelu')}">
       <span class="g-name">${T(g.group)}</span>
       <div class="g-bar"><div class="g-zone"${per ? ' style="left:25%;width:50%"' : ''}></div><div class="g-fill" style="width:${w}%;background:${cssVolumeColor(per ? g.sets * 2.5 : g.sets)}"></div></div>
       <span class="g-val">${g.sets.toFixed(1)}</span>
       <span class="g-status ${g.status.id}">${g.status.label}</span>
       ${g.status.id !== g.avg.id
         ? `<span class="g-weak">${T('najsłabiej:')} ${MUSCLE_BY_ID[g.weak.id].name} – ${g.weak.sets.toFixed(1)}</span>` : ''}
-    </div>`;
+    </div>${g.group === groupOpen ? `<div class="g-detail">${[...g.members].sort((x, y) => vals[y] - vals[x]).map((id) => {
+      // każdy mięsień partii: efektywne serie (tydzień albo wybrany trening), pasek i ocena – jak dla partii
+      const v = vals[id], st = per ? sessionStatus(v) : volumeStatus(v);
+      return `<div class="g-m" data-id="${id}"><span class="g-m-name">${MUSCLE_BY_ID[id].name}</span>
+        <div class="g-bar"><div class="g-fill" style="width:${Math.min(100, (v / (per ? SESSION_MAX : OPTIMAL_WEEKLY)) * 100)}%;background:${cssVolumeColor(per ? v * 2.5 : v)}"></div></div>
+        <span class="g-val">${v.toFixed(1)}</span><span class="g-status ${st.id}">${st.label}</span></div>`;
+    }).join('')}</div>` : ''}`;
   }).join('');
+  // partia na modelu: najechanie myszą (komputer); kliknięcie / stuknięcie rozwija szczegóły (każdy mięsień partii)
+  // i zostawia partię podświetloną, ponowne – zwija; najechanie na mięsień w szczegółach – tylko ten mięsień na modelu
+  const membersOf = (g) => ui.groups.querySelector(`.g-row[data-group="${g}"]`)?.dataset.members.split(',') ?? [];
+  ui.groups.querySelectorAll('.g-row').forEach((r) => {
+    const g = r.dataset.group;
+    r.onpointerenter = (e) => { if (e.pointerType === 'mouse') hoverGroup(g, membersOf(g)); };
+    r.onpointerleave = (e) => { if (e.pointerType === 'mouse') hoverGroup(groupOpen, groupOpen ? membersOf(groupOpen) : []); };
+    r.onclick = () => {
+      groupOpen = groupOpen === g ? null : g;
+      hoverGroup(groupOpen, groupOpen ? membersOf(groupOpen) : []);
+      render();
+    };
+    r.classList.toggle('hl', groupHover?.group === g);
+    r.classList.toggle('open', groupOpen === g);
+  });
+  ui.groups.querySelectorAll('.g-m').forEach((m) => {
+    m.onpointerenter = () => (muscleHover = m.dataset.id);
+    m.onpointerleave = () => (muscleHover = null);
+  });
 
   ui.warnings.innerHTML = a.warnings.length ? a.warnings.map((w, i) => `<div class="warn ${w.level}">${w.level === 'warn' ? '⚠' : w.level === 'ok' ? '✓' : 'ℹ'} ${w.text}
       ${w.fix?.length ? `<div class="fixes">${w.fix.map((f, j) => `<button class="fix" data-w="${i}" data-f="${j}">${fixLabel(f)}</button>`).join('')}</div>` : ''}</div>`).join('')
@@ -667,6 +705,7 @@ function cameraFor(anim, pos = anim.cameraPosition) {
 
 function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false, keepSec = false } = {}) {
   // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
+  if (groupHover) { groupHover = null; ui.groups.querySelectorAll('.g-row.hl').forEach((r) => r.classList.remove('hl')); }   // wskazana partia z analizy – nie zostaje na modelu ćwiczenia
   if (editKey && !editKey.endsWith(':' + ex.id)) editKey = null;   // rozwinięty panel w planie należy do innego ćwiczenia
   if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
   const anim = animFor(ex);
@@ -962,7 +1001,6 @@ window.addEventListener('keydown', (e) => {
 // ---------- Zarządzanie planami i treningami ----------
 ui.select.onchange = () => { store.currentId = ui.select.value; focusId = null; render(); };
 ui.newBtn.onclick = async () => {
-  if (guestBlock()) return;
   const name = await askText(T('Nowy plan'), T('Mój plan'), { ok: T('Utwórz'), text: T('Jak nazwać plan?') });
   if (!name) return;
   const p = emptyPlan(name);
@@ -976,7 +1014,6 @@ ui.renameBtn.onclick = async () => {
   if (name) { plan().name = name; render(); }
 };
 ui.deleteBtn.onclick = async () => {
-  if (guestBlock()) return;
   if (!await askConfirm(T('Usunąć plan „{name}”?', { name: plan().name }), T('Treningi zostaną – można ich użyć w innych planach.'))) return;
   store.plans = store.plans.filter((p) => p.id !== store.currentId);
   store.currentId = store.plans[0]?.id ?? null;
@@ -1033,7 +1070,7 @@ export function frame(dt, time) {
 
   // Najechanie: model, figura w panelu albo nazwa mięśnia w panelu
   const hit = pickMuscle() ?? (selected ? figure.pick() : null);
-  const hovered = hit?.id ?? muscleHover ?? null;
+  const hovered = hit?.id ?? muscleHover ?? groupHover?.ids ?? null;
   if (hit && selected && !listHover) {
     const lvl = selected.anim ? player.peakMap()[hit.id] : (selected.ex.muscles[hit.id] ?? 0) * 0.6;
     const r = roleOf(lvl);
@@ -1047,7 +1084,7 @@ export function frame(dt, time) {
     showTooltip(hit, `${T('Tydzień:')} <b>${w.toFixed(1)}</b> ${T('efektywnych serii')} – ${volumeStatus(w).label}${dayTxt}`);
   } else showTooltip(null);
   paintMuscles(display, hovered, colorFn, glowFn);
-  highlightPlan(hovered);
+  highlightPlan(typeof hovered === 'string' ? hovered : null);
 
   // Figura w panelu szczegółów i pasek odtwarzania
   if (selected) {

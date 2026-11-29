@@ -104,13 +104,16 @@ export const cssVolumeColor = (v, th) => '#' + volumeColor(v, th, new THREE.Colo
 
 // values: { muscleId: wartość }, highlight: id podświetlonego mięśnia
 // colorFn: (wartość, kolorDocelowy) → kolor; glow: jasność świecenia 0..1
+// highlight: id mięśnia albo zbiór id (cała partia, np. „Plecy” wskazane w analizie planu)
 export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a) {
+  const hl = highlight instanceof Set ? highlight : highlight ? new Set([highlight]) : null;
   for (const m of MUSCLES) {
     const a = values[m.id] ?? 0;
     const mat = body.materials[m.id];
     colorFn(a, mat.color);
     mat.emissive.copy(mat.color).multiplyScalar(Math.min(1, glowFn(a)) * 0.45);
-    if (highlight === m.id) mat.emissive.setRGB(0.5, 0.5, 0.55);
+    if (hl?.has(m.id)) mat.emissive.setRGB(0.5, 0.5, 0.55);
+    else if (hl && hl.size > 1) mat.color.multiplyScalar(0.55);   // partia: reszta przygaszona, żeby było widać, które to mięśnie
   }
 }
 
@@ -246,9 +249,10 @@ export function setScenery(defs = []) {
 // ---------- Kamera ----------
 export const cameraGoal = new THREE.Vector3(0, 0.85, 0);
 let camFly = null;
-export function flyCamera(pos, target) {
+// arc: przelot po łuku wokół celu (np. obrót z przodu na tył modelu) – zamiast po prostej, przez model
+export function flyCamera(pos, target, { arc = false } = {}) {
   if (target) cameraGoal.set(...target);
-  if (pos) camFly = { from: camera.position.clone(), to: new THREE.Vector3(...pos), t: 0 };
+  if (pos) camFly = { from: camera.position.clone(), to: new THREE.Vector3(...pos), t: 0, arc };
 }
 export function jumpCamera(pos, target) {
   camera.position.set(...pos);
@@ -357,7 +361,16 @@ function frame() {
   onFrame(dt, clock.elapsedTime);
   if (camFly) {
     camFly.t = Math.min(1, camFly.t + dt / 1.4);
-    camera.position.lerpVectors(camFly.from, camFly.to, smoothstep(camFly.t));
+    const k = smoothstep(camFly.t);
+    if (camFly.arc) {
+      // kąt i odległość w poziomie wokół celu interpolowane osobno – kamera okrąża model
+      const c = cameraGoal, a0 = Math.atan2(camFly.from.x - c.x, camFly.from.z - c.z), a1 = Math.atan2(camFly.to.x - c.x, camFly.to.z - c.z);
+      let da = a1 - a0; if (da > Math.PI) da -= 2 * Math.PI; if (da < -Math.PI) da += 2 * Math.PI;
+      if (Math.abs(Math.abs(da) - Math.PI) < 1e-3) da = Math.PI;   // dokładnie na wprost → zawsze przez tę samą stronę
+      const r0 = Math.hypot(camFly.from.x - c.x, camFly.from.z - c.z), r1 = Math.hypot(camFly.to.x - c.x, camFly.to.z - c.z);
+      const a = a0 + da * k, r = r0 + (r1 - r0) * k;
+      camera.position.set(c.x + Math.sin(a) * r, camFly.from.y + (camFly.to.y - camFly.from.y) * k, c.z + Math.cos(a) * r);
+    } else camera.position.lerpVectors(camFly.from, camFly.to, k);
     if (camFly.t >= 1) camFly = null;
   }
   controls.target.lerp(cameraGoal, 1 - Math.exp(-dt * 3));

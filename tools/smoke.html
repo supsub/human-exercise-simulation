@@ -99,7 +99,7 @@ async function setPlanFrom(planId, iso) {
 const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const tests = {
-  async 'gość: bez przykładowego planu – może przeglądać ćwiczenia, „Utwórz plan” prosi o logowanie'() {
+  async 'gość: bez przykładowego planu – może przeglądać ćwiczenia'() {
     await open();
     await waitFor(() => !visible('#app-loading') && doc().body.classList.contains('no-plan'), 'gość bez planu');
     check(doc().body.classList.contains('guest'), 'brak trybu gościa');
@@ -115,6 +115,9 @@ const tests = {
     // dawny pusty „Mój plan” gościa znika
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening A', items: [] }], currentId: 'g1' })));
     await waitFor(() => !visible('#app-loading') && doc().body.classList.contains('no-plan'), 'dawny pusty plan gościa usunięty');
+    // ale plan o tych samych nazwach utworzony już przez gościa – zostaje po odświeżeniu (sprzątanie tylko raz)
+    await open(() => { localStorage.setItem('hes.noSeed', '1'); localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening A', items: [] }], currentId: 'g1' })); });
+    await waitFor(() => !visible('#app-loading') && $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój plan', 'własny plan gościa o domyślnych nazwach zostaje');
   },
   async 'gość z własnym planem: dodanie ćwiczenia zostaje po odświeżeniu'() {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));
@@ -650,6 +653,35 @@ const tests = {
     await waitFor(() => $('.cal-plan-from'), 'formularz „Który plan realizujesz?”');
     check($('.cal-plan-from').value === isoOf(new Date()), `domyślna data startu planu to ${$('.cal-plan-from').value}, a nie dziś (${isoOf(new Date())})`);
   },
+  async 'analiza: wskazanie partii (np. „Plecy”) podświetla jej mięśnie na modelu, model obraca się tyłem'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'squat', sets: 3, reps: 10 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && $('#plan-days .item'), 'plan');
+    const sc = await win().eval(`import('${new URL('src/scene.js', doc().baseURI)}')`);
+    const glow = (id) => sc.body.materials[id].emissive.r;
+    $('#mobile-tabs [data-tab="analysis"]').click();
+    await waitFor(() => $('#plan-groups .g-row[data-group="Plecy"]'), 'partie w analizie');
+    let minR = Infinity; const iv = setInterval(() => { minR = Math.min(minR, Math.hypot(sc.camera.position.x, sc.camera.position.z)); }, 30);
+    $('#plan-groups .g-row[data-group="Plecy"]').click();
+    await waitFor(() => glow('latissimus') >= 0.45 && glow('trap_mid') >= 0.45, 'mięśnie pleców podświetlone na modelu');
+    check(glow('pec_stern') < 0.45, 'podświetlone też mięśnie spoza partii');
+    check($('#plan-groups .g-row.hl[data-group="Plecy"]'), 'wiersz partii nie jest wyróżniony');
+    // szczegóły partii: każdy mięsień z efektywnymi seriami i oceną; najechanie na mięsień – tylko on na modelu
+    await waitFor(() => doc().querySelectorAll('#plan-groups .g-detail .g-m').length === 4, 'szczegóły partii „Plecy” (4 mięśnie)');
+    check([...doc().querySelectorAll('#plan-groups .g-detail .g-m')].every((m) => m.querySelector('.g-val') && m.querySelector('.g-status')), 'mięsień w szczegółach bez serii albo oceny');
+    $('#plan-groups .g-m[data-id="latissimus"]').dispatchEvent(new (win().PointerEvent)('pointerenter', { pointerType: 'mouse' }));
+    await waitFor(() => glow('latissimus') >= 0.45 && glow('trap_mid') < 0.45, 'najechanie na mięsień w szczegółach – tylko on podświetlony');
+    $('#plan-groups .g-m[data-id="latissimus"]').dispatchEvent(new (win().PointerEvent)('pointerleave', { pointerType: 'mouse' }));
+    await waitFor(() => glow('trap_mid') >= 0.45, 'po zjechaniu z mięśnia – znów cała partia');
+    await waitFor(() => sc.camera.position.z < -3, 'model obrócony tyłem (plecy)', 4000);
+    clearInterval(iv);
+    check(minR > 2.5, `kamera przeleciała przez model (najbliżej osi: ${minR.toFixed(2)} m)`);
+    // partia z przodu: kamera wraca na przód; ponowne stuknięcie wyłącza podświetlenie
+    $('#plan-groups .g-row[data-group="Klatka piersiowa"]').click();
+    await waitFor(() => glow('pec_stern') >= 0.45 && glow('latissimus') < 0.45 && sc.camera.position.z > 1, 'klatka podświetlona, model przodem', 4000);
+    $('#plan-groups .g-row[data-group="Klatka piersiowa"]').click();
+    await waitFor(() => glow('pec_stern') < 0.45 && !$('#plan-groups .g-row.hl') && !$('#plan-groups .g-detail'), 'ponowne stuknięcie zwija szczegóły i wyłącza podświetlenie');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({
@@ -731,13 +763,17 @@ const tests = {
     $('.cal-undo').click();
     await waitFor(() => !data().sessions.some((x) => x.date === isoOf(mon2)) && $('.cal-skip'), 'cofnięcie pominięcia');
   },
-  async 'gość: „+ Utwórz plan” prosi o logowanie (bez okienka z nazwą)'() {
+  async 'gość może utworzyć plan (bez logowania), pasek zachęca do zapisania na koncie'() {
     await open();
     await waitFor(() => visible('#plan-create'), 'przycisk „+ Utwórz plan”');
     $('#plan-create').click();
-    await waitFor(() => visible('#auth-dialog'), 'okienko logowania');
-    check(!win().__dialogs.length && !$('.dlg-back'), `wyskoczyło okienko: ${win().__dialogs.join(', ')}`);
-    check(!(data()?.plans ?? []).length, 'powstał nowy plan bez logowania');
+    await waitFor(() => $('.dlg-input'), 'okno z nazwą planu');
+    check(!visible('#auth-dialog'), 'tworzenie planu prosi o logowanie');
+    $('.dlg-input').value = 'Mój pierwszy plan'; $('.dlg-input').dispatchEvent(new (win().Event)('input'));
+    $('.dlg-ok').click();
+    await waitFor(() => data()?.plans.some((p) => p.name === 'Mój pierwszy plan') && $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój pierwszy plan', 'plan gościa utworzony');
+    check(visible('#guest-bar'), 'brak paska „Zaloguj się, żeby zapisać plan na koncie”');
+    check(!win().__dialogs.length, `systemowe okienko: ${win().__dialogs.join(', ')}`);
   },
   async 'okna dialogowe w stylu aplikacji: nowy trening, zmiana nazwy (Esc), usuwanie z potwierdzeniem'() {
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));

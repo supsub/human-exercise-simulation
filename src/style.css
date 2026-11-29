@@ -701,3 +701,15 @@ body.guest .guest-bar { display: block; }
 .dlg-btns.three button { flex: 1 1 auto; }
 .dlg-alt { background: none; border: 1px solid var(--accent); color: var(--text); }
 @media (max-width: 760px) { .dlg-btns.three { flex-direction: column-reverse; } .dlg-btns.three button { width: 100%; } }
+
+/* analiza: partia wskazana na modelu */
+.g-row { cursor: pointer; border-radius: 8px; transition: background .12s; }
+.g-row:hover, .g-row.hl { background: rgba(79,179,255,.1); box-shadow: inset 3px 0 0 var(--accent); }
+
+/* analiza: szczegóły partii – każdy jej mięsień */
+.g-row.open { background: rgba(79,179,255,.12); box-shadow: inset 3px 0 0 var(--accent); }
+.g-detail { margin: 2px 0 8px 10px; padding: 4px 0 4px 10px; border-left: 2px solid rgba(79,179,255,.35); display: flex; flex-direction: column; gap: 3px; animation: ieIn .16s ease-out; }
+.g-m { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 34px 86px; gap: 8px; align-items: center; font-size: 12px; padding: 2px 4px; border-radius: 6px; cursor: default; }
+.g-m:hover { background: rgba(255,255,255,.06); }
+.g-m-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.g-m .g-status { font-size: 11px; text-align: center; }
