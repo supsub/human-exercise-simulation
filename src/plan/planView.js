@@ -669,8 +669,10 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
   ui.detail.hidden = false;
   ui.detail.classList.toggle('from-plan', from === 'plan');
   ui.detail.dataset.anim = anim?.id ?? '';   // który ruch pokazuje model (np. wariant z obciążeniem) – też dla testów
-  // przeglądanie zamienników: zostajemy w tej samej sekcji (np. „Mięśnie”), żeby porównywać
-  showSection((alts && alts !== true) || keepSec ? ui.detail.dataset.sec || 'info' : 'info');
+  // przeglądanie zamienników: zostajemy w tej samej sekcji (np. „Mięśnie”) i w tym samym miejscu przewinięcia
+  // (np. przy nogach na figurze) – przyklejony pasek zamienników + figura = porównywanie bez przewijania
+  const browsing = (alts && alts !== true) || keepSec, keepScroll = browsing ? ui.detail.scrollTop : null;
+  showSection(browsing ? ui.detail.dataset.sec || 'info' : 'info');
   ui.panelTitle.textContent = from === 'list' ? listTitle() : phone() ? ex.name : 'Ćwiczenie';
   ui.pbName.textContent = ex.name;
   controls.autoRotate = !anim; // bez animacji model się obraca, żeby było widać też mięśnie z tyłu
@@ -685,6 +687,7 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
     if (m) setMistake(m, true);
   }
   render();
+  if (keepScroll !== null) ui.detail.scrollTop = keepScroll;
 }
 function deselect() {
   editKey = null;

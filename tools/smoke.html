@@ -500,6 +500,17 @@ const tests = {
     check($('#picker-detail').dataset.sec === 'muscles', 'stuknięcie zamiennika zmieniło sekcję');
     $('#d-alts .alt-chip.base').click();
     await waitFor(() => /Wyciskanie sztangi/.test($('#pb-name').textContent) && $('#picker-detail').dataset.sec === 'muscles', 'powrót do obecnego, dalej „Mięśnie”');
+    // przewinięcie do dołu figury (np. nogi): pasek zamienników zostaje przyklejony u góry i przeskakiwanie nie przewija z powrotem
+    const det = $('#picker-detail');
+    det.scrollTop = det.scrollHeight;
+    await sleep(50);
+    const pinned = () => { const a = $('#d-alts').getBoundingClientRect(), d = det.getBoundingClientRect(); return Math.abs(a.top - d.top) <= 2 && a.height > 20; };
+    check(det.scrollTop > 40, `widok mięśni się nie przewija (scrollTop ${det.scrollTop}) – test nic nie sprawdza`);
+    check(pinned(), `po przewinięciu pasek zamienników zniknął z widoku (pasek ${Math.round($('#d-alts').getBoundingClientRect().top)}, widok ${Math.round(det.getBoundingClientRect().top)})`);
+    const before = det.scrollTop;
+    $('#d-alts .alt-arrow[data-d="1"]').click();
+    await waitFor(() => !/Wyciskanie sztangi/.test($('#pb-name').textContent), 'strzałka › po przewinięciu');
+    check(Math.abs(det.scrollTop - before) < 30 && pinned(), `przeskoczenie na zamiennik przewinęło widok (było ${before}, jest ${det.scrollTop})`);
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

@@ -674,3 +674,8 @@ body.guest .guest-bar { display: block; }
 .alt-cmp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .alt-more { color: #ffb36b; }
 .alt-less { color: #7fbfff; }
+
+/* pasek zamienników przyklejony u góry przewijanego widoku ćwiczenia – przy figurze (np. nogi na dole) dalej można przeskakiwać */
+.d-alts:not([hidden]) { position: sticky; top: 0; z-index: 4; background: rgb(20, 27, 38); margin: 0 -4px; padding: 6px 4px 0;
+  border-bottom: 1px solid var(--border); box-shadow: 0 8px 14px -10px rgba(0,0,0,.7); }
+.d-alts .alt-cmp { margin-bottom: 6px; }
