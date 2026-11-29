@@ -1,4 +1,4 @@
 // Wersja widoczna w menu ⚙ – po wdrożeniu widać, czy nowa wersja już się wczytała.
 // Przy każdym commicie zmieniającym aplikację: BUILT = data i godzina commita; VERSION podbijamy razem z changelogiem (docs/index.html).
-export const VERSION = '0.29.4';
-export const BUILT = '2026-11-29 15:29';
+export const VERSION = '0.29.5';
+export const BUILT = '2026-11-29 16:02';

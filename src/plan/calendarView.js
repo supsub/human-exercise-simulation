@@ -83,7 +83,7 @@ export function renderCalendar(el, ctx) {
         <div class="cal-plan-row">
           <select class="cal-plan-sel">${ctx.plans.map((p) => `<option value="${p.id}" ${p.id === (now?.plan.id ?? ctx.plans[0]?.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         </div>
-        <div class="cal-plan-row"><span class="muted">${t('od dnia')}</span><input class="cal-plan-from" type="date" value="${ctx.periods.length ? defFrom : isoDate(mondayOf(today))}">
+        <div class="cal-plan-row"><span class="muted">${t('od dnia')}</span><input class="cal-plan-from" type="date" value="${defFrom}">
           <button class="primary small cal-plan-set">${t('Ustaw')}</button>${ctx.periods.length ? `<button class="link small cal-plan-cancel">${t('anuluj')}</button>` : ''}</div>
         <div class="muted small">${t('Wcześniejsze dni zostaną przy dotychczasowym planie, wykonane treningi – w historii.')}</div>
       </div>`
