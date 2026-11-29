@@ -25,8 +25,11 @@
   <div id="app-loading" class="app-loading"><div class="app-loading-logo">Human Exercise Simulation</div><div class="spinner"></div><p>Wczytuję…</p></div>
   <script>
     // zapisana sesja / powrót z logowania → „Wczytuję Twoje plany…”; awaryjnie (aplikacja się nie wczytała) chowamy po 20 s
+    // język jak w src/i18n.js (wybrany w ⚙, inaczej z przeglądarki) – ten skrypt działa przed modułami
+    const en = (localStorage.getItem('hes.lang') ?? (/^pl\b/i.test(navigator.languages?.[0] || navigator.language || 'pl') ? 'pl' : 'en')) === 'en';
+    if (en) { document.documentElement.lang = 'en'; document.querySelector('#app-loading p').textContent = 'Loading…'; }
     if (Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k)) || /[?&]code=/.test(location.search))
-      document.querySelector('#app-loading p').textContent = 'Wczytuję Twoje plany…';
+      document.querySelector('#app-loading p').textContent = en ? 'Loading your plans…' : 'Wczytuję Twoje plany…';
     setTimeout(() => document.getElementById('app-loading').classList.add('fade'), 20000);
   </script>
   <canvas id="scene"></canvas>
@@ -34,47 +37,47 @@
 
   <nav class="topnav">
     <span class="logo">Human Exercise Simulation</span>
-    <span class="nav-sub">Plan treningowy</span>
-    <button id="auth-open" class="auth-open" data-state="off"><span class="lbl">Zaloguj się</span></button>
-    <button id="settings-open" class="settings-open icon" title="Ustawienia">⚙</button>
+    <span class="nav-sub" data-i18n="Plan treningowy">Plan treningowy</span>
+    <button id="auth-open" class="auth-open" data-state="off"><span class="lbl" data-i18n="Zaloguj się">Zaloguj się</span></button>
+    <button id="settings-open" class="settings-open icon" title="Ustawienia" data-i18n-title="Ustawienia">⚙</button>
   </nav>
 
   <!-- telefon: zakładki pod modelem (na komputerze ukryte – oba panele widać naraz) -->
   <nav id="mobile-tabs" class="mobile-tabs">
-    <button data-tab="plan" class="active">Plan</button>
-    <button data-tab="calendar">Kalendarz</button>
-    <button data-tab="analysis">Analiza</button>
+    <button data-tab="plan" class="active" data-i18n="Plan">Plan</button>
+    <button data-tab="calendar" data-i18n="Kalendarz">Kalendarz</button>
+    <button data-tab="analysis" data-i18n="Analiza">Analiza</button>
   </nav>
   <!-- telefon, wybrane ćwiczenie z listy: w miejscu zakładek – dodanie do treningu -->
   <div id="ex-action" class="ex-action"></div>
   <div id="plan-view">
     <aside class="panel plan-left">
-      <div id="guest-bar" class="guest-bar"><button id="guest-login" class="link">Zaloguj się</button>, żeby zapisać plan na koncie.</div>
+      <div id="guest-bar" class="guest-bar"><button id="guest-login" class="link" data-i18n="Zaloguj się">Zaloguj się</button><span data-i18n=", żeby zapisać plan na koncie.">, żeby zapisać plan na koncie.</span></div>
       <div class="plan-head">
-        <select id="plan-select" title="Wybierz plan"></select>
-        <button id="plan-new" title="Nowy, pusty plan">+ Nowy</button>
-        <button id="plan-rename" title="Zmień nazwę">✎</button>
-        <button id="plan-delete" title="Usuń plan">🗑</button>
+        <select id="plan-select" title="Wybierz plan" data-i18n-title="Wybierz plan"></select>
+        <button id="plan-new" title="Nowy, pusty plan" data-i18n-title="Nowy, pusty plan" data-i18n="+ Nowy">+ Nowy</button>
+        <button id="plan-rename" title="Zmień nazwę" data-i18n-title="Zmień nazwę">✎</button>
+        <button id="plan-delete" title="Usuń plan" data-i18n-title="Usuń plan">🗑</button>
       </div>
       <!-- komputer: plan albo kalendarz w lewym panelu (telefon: zakładki na dole) -->
-      <div id="left-switch" class="seg left-switch" role="radiogroup" aria-label="Widok">
-        <button type="button" role="radio" data-view="plan" aria-checked="true">Plan</button>
-        <button type="button" role="radio" data-view="calendar" aria-checked="false">Kalendarz</button>
+      <div id="left-switch" class="seg left-switch" role="radiogroup" aria-label="Widok" data-i18n-aria="Widok">
+        <button type="button" role="radio" data-view="plan" aria-checked="true" data-i18n="Plan">Plan</button>
+        <button type="button" role="radio" data-view="calendar" aria-checked="false" data-i18n="Kalendarz">Kalendarz</button>
       </div>
       <div id="calendar-view" class="calendar-view"></div>
       <div class="plan-scroll">
         <div id="plan-schedule" class="plan-schedule"></div>
         <div class="workouts-head">
-          <h3>Treningi</h3>
-          <button id="workout-new" class="link small" title="Nowy trening (wariant)">+ Nowy trening</button>
+          <h3 data-i18n="Treningi">Treningi</h3>
+          <button id="workout-new" class="link small" title="Nowy trening (wariant)" data-i18n-title="Nowy trening (wariant)" data-i18n="+ Nowy trening">+ Nowy trening</button>
         </div>
         <div id="plan-days" class="plan-days"></div>
       </div>
       <!-- brak planu: czysty start – użytkownik sam tworzy plan -->
       <div id="plan-empty" class="plan-empty">
-        <h3>Nie masz jeszcze planu</h3>
-        <p class="muted">Ułóż własny plan treningowy: dodaj treningi i ćwiczenia, a model pokaże, które mięśnie pracują.</p>
-        <button id="plan-create" class="primary">+ Utwórz plan</button>
+        <h3 data-i18n="Nie masz jeszcze planu">Nie masz jeszcze planu</h3>
+        <p class="muted" data-i18n="Ułóż własny plan treningowy: dodaj treningi i ćwiczenia, a model pokaże, które mięśnie pracują.">Ułóż własny plan treningowy: dodaj treningi i ćwiczenia, a model pokaże, które mięśnie pracują.</p>
+        <button id="plan-create" class="primary" data-i18n="+ Utwórz plan">+ Utwórz plan</button>
       </div>
     </aside>
 
@@ -82,21 +85,21 @@
       <div id="plan-focus" class="plan-focus"></div>
       <div id="plan-legend" class="plan-legend"></div>
       <div id="plan-score" class="plan-score"></div>
-      <h3 id="groups-title">Tygodniowa objętość wg partii <span class="muted small">(efektywne serie)</span></h3>
+      <h3 id="groups-title"><span data-i18n="Tygodniowa objętość wg partii">Tygodniowa objętość wg partii</span> <span class="muted small" data-i18n="(efektywne serie)">(efektywne serie)</span></h3>
       <div id="plan-groups" class="plan-groups"></div>
-      <h3>Uwagi do planu</h3>
+      <h3 data-i18n="Uwagi do planu">Uwagi do planu</h3>
       <div id="plan-warnings" class="plan-warnings"></div>
-      <h3>Rekomendowane ćwiczenia</h3>
+      <h3 data-i18n="Rekomendowane ćwiczenia">Rekomendowane ćwiczenia</h3>
       <div id="plan-recs" class="plan-recs"></div>
-      <p class="disclaimer">Analiza liczona lokalnie, bez internetu. Progi (3 / 8 / 20 serii tygodniowo) są orientacyjne i dotyczą treningu siłowo-sylwetkowego.</p>
+      <p class="disclaimer" data-i18n="Analiza liczona lokalnie, bez internetu. Progi (3 / 8 / 20 serii tygodniowo) są orientacyjne i dotyczą treningu siłowo-sylwetkowego.">Analiza liczona lokalnie, bez internetu. Progi (3 / 8 / 20 serii tygodniowo) są orientacyjne i dotyczą treningu siłowo-sylwetkowego.</p>
     </aside>
 
     <!-- Panel ćwiczeń: lista wyboru albo szczegóły wybranego ćwiczenia -->
     <div id="picker" class="side-panel" hidden>
       <div class="modal-box">
-        <div class="modal-head"><h2 id="picker-title">Dodaj ćwiczenie</h2><button id="picker-close" class="icon" title="Zamknij (Esc)">✕</button></div>
+        <div class="modal-head"><h2 id="picker-title" data-i18n="Dodaj ćwiczenie">Dodaj ćwiczenie</h2><button id="picker-close" class="icon" title="Zamknij (Esc)" data-i18n-title="Zamknij (Esc)">✕</button></div>
         <div id="picker-browse" class="picker-browse">
-          <input id="picker-search" type="text" placeholder="Szukaj ćwiczenia lub mięśnia, np. „pośladkowy”" />
+          <input id="picker-search" type="text" placeholder="Szukaj ćwiczenia lub mięśnia, np. „pośladkowy”" data-i18n-placeholder="Szukaj ćwiczenia lub mięśnia, np. „pośladkowy”" />
           <div id="picker-cats" class="chips"></div>
           <div id="picker-list" class="picker-list"></div>
         </div>
@@ -107,12 +110,12 @@
           <div class="d-sec" data-sec="info"><div id="d-info"></div></div>
           <div class="d-sec" data-sec="tech"><div id="d-technique"></div></div>
           <div class="d-sec" data-sec="muscles">
-            <h3>Pracujące mięśnie</h3>
+            <h3 data-i18n="Pracujące mięśnie">Pracujące mięśnie</h3>
             <div class="figure-box">
               <canvas id="figure"></canvas>
-              <span class="fig-label l">PRZÓD</span><span class="fig-label r">TYŁ</span>
+              <span class="fig-label l" data-i18n="PRZÓD">PRZÓD</span><span class="fig-label r" data-i18n="TYŁ">TYŁ</span>
             </div>
-            <div class="legend"><span>nie pracuje</span><div class="legend-bar"></div><span>mocno</span></div>
+            <div class="legend"><span data-i18n="nie pracuje">nie pracuje</span><div class="legend-bar"></div><span data-i18n="mocno">mocno</span></div>
             <div id="d-muscles" class="d-muscles"></div>
           </div>
         </div>
@@ -120,58 +123,58 @@
     </div>
 
     <!-- Ćwiczenie z masą ciała: przełącznik „Masa ciała / + Obciążenie” na modelu (pokazuje, jak dociążyć) -->
-    <div id="load-switch" class="load-switch" role="group" aria-label="Obciążenie" hidden></div>
+    <div id="load-switch" class="load-switch" role="group" aria-label="Obciążenie" data-i18n-aria="Obciążenie" hidden></div>
 
     <!-- Sterowanie animacją: pauza i tempo; na telefonie także przyciski otwierające opis / błędy / mięśnie -->
     <div id="player-bar" class="panel player-bar" hidden>
-      <button id="play" class="play" title="Odtwórz / pauza (spacja)">❚❚</button>
-      <select id="speed" title="Tempo">
+      <button id="play" class="play" title="Odtwórz / pauza (spacja)" data-i18n-title="Odtwórz / pauza (spacja)">❚❚</button>
+      <select id="speed" title="Tempo" data-i18n-title="Tempo">
         <option value="0.25">0,25×</option>
         <option value="0.5">0,5×</option>
         <option value="1" selected>1×</option>
       </select>
       <div id="pb-name" class="pb-name"></div>
       <div id="pb-chips" class="pb-chips">
-        <button data-sec="info">Opis</button><button data-sec="tech">Błędy</button><button data-sec="muscles">Mięśnie</button>
+        <button data-sec="info" data-i18n="Opis">Opis</button><button data-sec="tech" data-i18n="Błędy">Błędy</button><button data-sec="muscles" data-i18n="Mięśnie">Mięśnie</button>
       </div>
-      <button id="pb-close" class="icon" title="Zakończ podgląd ćwiczenia">✕</button>
+      <button id="pb-close" class="icon" title="Zakończ podgląd ćwiczenia" data-i18n-title="Zakończ podgląd ćwiczenia">✕</button>
     </div>
   </div>
 
   <!-- Twoja twarz: zdjęcie przetwarzane i zapisywane tylko w tej przeglądarce (src/faceUI.js) -->
   <div id="face-dialog" class="side-panel" hidden>
     <div class="modal-box">
-      <div class="modal-head"><h2>Twoja twarz</h2><button id="face-close" class="icon" title="Zamknij">✕</button></div>
+      <div class="modal-head"><h2 data-i18n="Twoja twarz">Twoja twarz</h2><button id="face-close" class="icon" title="Zamknij" data-i18n-title="Zamknij">✕</button></div>
       <div class="face-actions">
-        <label class="face-pick">📷 Wybierz zdjęcie<input id="face-file" type="file" accept="image/*" hidden></label>
-        <button id="face-undo" disabled>↶ Cofnij</button>
-        <button id="face-zoom-in" disabled title="Przybliż">＋</button><button id="face-zoom-out" disabled title="Oddal">−</button>
-        <button id="face-remove">Usuń twarz</button>
+        <label class="face-pick"><span data-i18n="📷 Wybierz zdjęcie">📷 Wybierz zdjęcie</span><input id="face-file" type="file" accept="image/*" hidden></label>
+        <button id="face-undo" disabled data-i18n="↶ Cofnij">↶ Cofnij</button>
+        <button id="face-zoom-in" disabled title="Przybliż" data-i18n-title="Przybliż">＋</button><button id="face-zoom-out" disabled title="Oddal" data-i18n-title="Oddal">−</button>
+        <button id="face-remove" data-i18n="Usuń twarz">Usuń twarz</button>
       </div>
-      <div id="face-step" class="face-step">Zdjęcie twarzy na wprost. Zostaje tylko na tym urządzeniu.</div>
+      <div id="face-step" class="face-step" data-i18n="Zdjęcie twarzy na wprost. Zostaje tylko na tym urządzeniu.">Zdjęcie twarzy na wprost. Zostaje tylko na tym urządzeniu.</div>
       <div class="face-photo"><canvas id="face-photo"></canvas></div>
     </div>
   </div>
 
   <!-- Konto: plany na każdym urządzeniu (src/sync.js) -->
   <div id="auth-dialog" class="auth-dialog panel" hidden>
-    <div class="modal-head"><h2>Konto</h2><button id="auth-close" class="icon" title="Zamknij">✕</button></div>
+    <div class="modal-head"><h2 data-i18n="Konto">Konto</h2><button id="auth-close" class="icon" title="Zamknij" data-i18n-title="Zamknij">✕</button></div>
     <div id="auth-out">
-      <p class="small muted">Plany będą na telefonie i komputerze.</p>
+      <p class="small muted" data-i18n="Plany będą na telefonie i komputerze.">Plany będą na telefonie i komputerze.</p>
       <button id="auth-google" class="auth-google">
         <svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
-        <span>Zaloguj się przez Google</span>
+        <span data-i18n="Zaloguj się przez Google">Zaloguj się przez Google</span>
       </button>
       <!-- tylko lokalna baza testowa: logowanie linkiem (maile w podglądzie http://127.0.0.1:54324) -->
       <form id="auth-mail" class="auth-mail" hidden>
-        <input id="auth-email" type="email" required placeholder="e-mail (lokalna baza testowa)" autocomplete="email" />
-        <button type="submit">Wyślij</button>
+        <input id="auth-email" type="email" required placeholder="e-mail (lokalna baza testowa)" data-i18n-placeholder="e-mail (lokalna baza testowa)" autocomplete="email" />
+        <button type="submit" data-i18n="Wyślij">Wyślij</button>
       </form>
     </div>
     <div id="auth-in" hidden>
       <div class="auth-me"><img id="auth-pic" alt="" referrerpolicy="no-referrer" hidden><div><div id="auth-who" class="auth-who"></div>
       <div id="auth-status" class="auth-status"></div></div></div>
-      <button id="auth-logout">Wyloguj</button>
+      <button id="auth-logout" data-i18n="Wyloguj">Wyloguj</button>
     </div>
     <div id="auth-msg" class="small muted"></div>
   </div>
@@ -179,14 +182,21 @@
   <!-- Ustawienia: funkcje poboczne -->
   <div id="settings-dialog" class="auth-dialog panel settings-dialog" hidden>
     <div class="menu-row">
-      <span>Sylwetka</span>
-      <div id="sex-switch" class="seg" role="radiogroup" aria-label="Sylwetka modelu">
-        <button type="button" role="radio" data-sex="m">Mężczyzna</button>
-        <button type="button" role="radio" data-sex="f">Kobieta</button>
+      <span data-i18n="Sylwetka">Sylwetka</span>
+      <div id="sex-switch" class="seg" role="radiogroup" aria-label="Sylwetka modelu" data-i18n-aria="Sylwetka modelu">
+        <button type="button" role="radio" data-sex="m" data-i18n="Mężczyzna">Mężczyzna</button>
+        <button type="button" role="radio" data-sex="f" data-i18n="Kobieta">Kobieta</button>
       </div>
     </div>
-    <button id="face-open" class="menu-item">🙂 Twoja twarz na modelu</button>
-    <a class="menu-item" href="docs/index.html">ℹ️ O projekcie</a>
+    <div class="menu-row">
+      <span data-i18n="Język">Język</span>
+      <div id="lang-switch" class="seg" role="radiogroup" aria-label="Język" data-i18n-aria="Język">
+        <button type="button" role="radio" data-lang="pl">Polski</button>
+        <button type="button" role="radio" data-lang="en">English</button>
+      </div>
+    </div>
+    <button id="face-open" class="menu-item" data-i18n="🙂 Twoja twarz na modelu">🙂 Twoja twarz na modelu</button>
+    <a class="menu-item" href="docs/index.html" data-i18n="ℹ️ O projekcie">ℹ️ O projekcie</a>
     <div id="app-version" class="app-version"></div>
   </div>
 

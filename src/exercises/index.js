@@ -1,3 +1,4 @@
+import { tr, t } from '../i18n.js';
 import pushup from './pushup.js';
 import squat from './squat.js';
 import curl from './curl.js';
@@ -18,12 +19,18 @@ for (const e of EXERCISES) {
     return { ...p, pron: p.pron ?? g.pron, grip: p.grip ?? g.grip };
   };
 }
+// wersja językowa: nazwy, opisy, wskazówki, fazy ruchu i typowe błędy
+for (const e of EXERCISES) {
+  tr(e, 'name', 'description', 'breathingTip', 'cues');
+  for (const p of e.phases) tr(p, 'name');
+  for (const m of e.mistakes) { tr(m, 'name', 'what', 'why', 'fix'); for (const x of m.stress ?? []) tr(x, 'label'); }
+}
 export const EXERCISE_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
 for (const e of EXERCISES) if (CATALOG_BY_ID[e.id]) CATALOG_BY_ID[e.id].animated = e.id;
 
 // Warianty „z obciążeniem” ćwiczeń z masą ciała (przełącznik „Masa ciała / + Obciążenie”): ten sam ruch + jak dociążyć, na modelu.
 const R = Math.PI / 180;
-const withLoad = (ex, f) => ({ ...ex, id: ex.id + '_weighted', name: ex.name + ' z obciążeniem',
+const withLoad = (ex, f) => ({ ...ex, id: ex.id + '_weighted', name: t('{name} z obciążeniem', { name: ex.name }),
   pose: (d, params, m) => { const p = ex.pose(d, params, m); return f({ ...p, joints: { ...p.joints }, props: { ...p.props } }); } });
 // ręce trzymają brzegi talerza przy klatce (kąty dobrane tak, by dłonie trafiały w brzeg talerza, łokcie poza tułowiem)
 const hugPlate = (p) => {

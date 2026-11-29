@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 import { MUSCLES, MUSCLE_BY_ID, MUSCLE_GROUPS } from '../muscles.js';
 import { CATALOG, CATALOG_BY_ID } from './catalog.js';
 
@@ -20,10 +21,10 @@ export const DAY_BY_ID = Object.fromEntries(DAYS.map((d) => [d.id, d]));
 export const OPTIMAL_WEEKLY = 20; // skala kolorów: 20 serii = pełna czerwień
 
 export function volumeStatus(sets) {
-  if (sets < 3) return { id: 'low', label: 'za mało' };
-  if (sets < 8) return { id: 'min', label: 'minimum' };
-  if (sets <= 20) return { id: 'ok', label: 'optymalnie' };
-  return { id: 'high', label: 'bardzo dużo' };
+  if (sets < 3) return { id: 'low', label: t('za mało') };
+  if (sets < 8) return { id: 'min', label: t('minimum') };
+  if (sets <= 20) return { id: 'ok', label: t('optymalnie') };
+  return { id: 'high', label: t('bardzo dużo') };
 }
 
 // gorszy z dwóch statusów, przy czym braki (za mało, minimum) są ważniejsze niż nadmiar
@@ -40,10 +41,10 @@ export function newId() {
 export const LETTERS = 'ABCDEFGHIJKLMNOP';
 export const WORKOUT_COLORS = ['#4fb3ff', '#f2994a', '#5fd38a', '#c58cff', '#f2c94c', '#ff6b8b', '#4dd6c9', '#a3b1c6'];
 
-export function emptyWorkout(name = 'Nowy trening') {
+export function emptyWorkout(name = t('Nowy trening')) {
   return { id: newId(), name, items: [] };
 }
-export function emptyPlan(name = 'Nowy plan', variants = []) {
+export function emptyPlan(name = t('Nowy plan'), variants = []) {
   return { id: newId(), name, variants, sessions: 3, days: null };
 }
 const items = (list) => list.map(([exId, sets, reps]) => ({ exId, sets, reps }));
@@ -55,7 +56,7 @@ export function exampleData() {
   const B = { id: newId(), name: 'FBW B', items: items([['deadlift', 3, 5], ['ohp', 3, 8], ['pullup', 3, 8], ['lunge', 3, 10]]) };
   const C = { id: newId(), name: 'FBW C', items: items([['goblet_squat', 3, 10], ['incline_db', 3, 10], ['lat_pulldown', 3, 10], ['rdl', 3, 10], ['face_pull', 3, 15]]) };
   const julo = { ...emptyPlan('julo – A/B', [JA.id, JB.id]), sessions: 3 };
-  const fbw = { ...emptyPlan('FBW – 3 warianty', [A.id, B.id, C.id]), sessions: 4 };
+  const fbw = { ...emptyPlan(t('FBW – 3 warianty'), [A.id, B.id, C.id]), sessions: 4 };
   return { workouts: [JA, JB, A, B, C], plans: [julo, fbw] };
 }
 // Dokłada przykładowe plany, których jeszcze nie ma (po nazwie) – bez duplikatów; zwraca id pierwszego dodanego
@@ -237,33 +238,33 @@ export function analyzePlan(plan, workouts) {
   const optimal = MUSCLES.filter((m) => weekly[m.id] >= 8 && weekly[m.id] <= 20).length;
 
   const warnings = [];
-  if (!inPlan.length) warnings.push({ level: 'info', text: workouts.length ? 'Zaznacz treningi, które mają wejść do planu (lub utwórz nowy trening).' : 'Plan nie ma jeszcze treningów.',
+  if (!inPlan.length) warnings.push({ level: 'info', text: workouts.length ? t('Zaznacz treningi, które mają wejść do planu (lub utwórz nowy trening).') : t('Plan nie ma jeszcze treningów.'),
     fix: [{ kind: 'newWorkout' }] });
-  if (schedule.n === 7) warnings.push({ level: 'warn', text: 'Brak dnia odpoczynku. Mięśnie rosną podczas regeneracji, zaplanuj przynajmniej 1–2 dni wolne.',
+  if (schedule.n === 7) warnings.push({ level: 'warn', text: t('Brak dnia odpoczynku. Mięśnie rosną podczas regeneracji, zaplanuj przynajmniej 1–2 dni wolne.'),
     fix: [{ kind: 'sessions', value: 5 }] });
   for (const w of inPlan) {
-    if (!w.items.length) warnings.push({ level: 'info', text: `${w.name}: trening bez ćwiczeń.`, fix: [{ kind: 'browse', workout: w.id }] });
+    if (!w.items.length) warnings.push({ level: 'info', text: t('{w}: trening bez ćwiczeń.', { w: w.name }), fix: [{ kind: 'browse', workout: w.id }] });
     const sets = w.items.reduce((s, it) => s + (it.sets || 0), 0);
-    if (sets > 30) warnings.push({ level: 'warn', text: `${w.name}: ${sets} serii to bardzo długi trening. Rozważ podział na więcej wariantów.`,
-      fix: [{ kind: 'sets', items: w.items.filter((it) => it.sets > 2).map((it) => [w.id, it.exId]), label: `o 1 serię mniej w każdym ćwiczeniu (${w.name})` }, { kind: 'newWorkout' }] });
+    if (sets > 30) warnings.push({ level: 'warn', text: t('{w}: {n} serii to bardzo długi trening. Rozważ podział na więcej wariantów.', { w: w.name, n: sets }),
+      fix: [{ kind: 'sets', items: w.items.filter((it) => it.sets > 2).map((it) => [w.id, it.exId]), label: t('o 1 serię mniej w każdym ćwiczeniu ({w})', { w: w.name }) }, { kind: 'newWorkout' }] });
   }
-  if (inPlan.length > schedule.n) warnings.push({ level: 'info', text: `Wariantów (${inPlan.length}) jest więcej niż treningów w tygodniu (${schedule.n}) – każdy wariant wypadnie rzadziej niż raz w tygodniu.`,
+  if (inPlan.length > schedule.n) warnings.push({ level: 'info', text: t('Wariantów ({a}) jest więcej niż treningów w tygodniu ({b}) – każdy wariant wypadnie rzadziej niż raz w tygodniu.', { a: inPlan.length, b: schedule.n }),
     fix: inPlan.length <= 6 ? [{ kind: 'sessions', value: inPlan.length }] : [] });
 
   if (inPlan.some((w) => w.items.length)) {
     const push = mean(['pec_stern', 'pec_clav', 'delt_ant', 'triceps_lat', 'triceps_long'], weekly);
     const pull = mean(['latissimus', 'trap_mid', 'delt_post', 'biceps', 'brachialis', 'trap_low'], weekly);
     if (push > 4 && push > 1.6 * pull) {
-      warnings.push({ level: 'warn', text: `Przewaga ćwiczeń pchających nad przyciągającymi (${push.toFixed(0)} vs ${pull.toFixed(0)} serii średnio). Długofalowo sprzyja to wysuniętym barkom i problemom ze stawem barkowym. Dodaj wiosłowanie lub podciąganie.`,
+      warnings.push({ level: 'warn', text: t('Przewaga ćwiczeń pchających nad przyciągającymi ({a} vs {b} serii średnio). Długofalowo sprzyja to wysuniętym barkom i problemom ze stawem barkowym. Dodaj wiosłowanie lub podciąganie.', { a: push.toFixed(0), b: pull.toFixed(0) }),
         fix: addFix(['latissimus', 'trap_mid', 'delt_post', 'trap_low'], inPlan, weekly, perWorkout, ['pec_stern', 'delt_ant']) });
     } else if (pull > 4 && pull > 2 * push) {
-      warnings.push({ level: 'info', text: 'Przewaga ćwiczeń przyciągających. Rozważ więcej pracy na klatkę i triceps.',
+      warnings.push({ level: 'info', text: t('Przewaga ćwiczeń przyciągających. Rozważ więcej pracy na klatkę i triceps.'),
         fix: addFix(['pec_stern', 'pec_clav', 'triceps_lat', 'triceps_long'], inPlan, weekly, perWorkout, ['latissimus']) });
     }
     const quads = mean(['rectus_femoris', 'vastus_lateralis', 'vastus_medialis', 'vastus_intermedius'], weekly);
     const hams = mean(['biceps_femoris', 'semitendinosus'], weekly);
     if (quads > 4 && quads > 2 * hams) {
-      warnings.push({ level: 'warn', text: `Tył uda jest dużo słabiej trenowany niż czworogłowy (${hams.toFixed(0)} vs ${quads.toFixed(0)} serii). Taka dysproporcja to czynnik ryzyka urazów kolana i naderwań mięśni kulszowo-goleniowych.`,
+      warnings.push({ level: 'warn', text: t('Tył uda jest dużo słabiej trenowany niż czworogłowy ({a} vs {b} serii). Taka dysproporcja to czynnik ryzyka urazów kolana i naderwań mięśni kulszowo-goleniowych.', { a: hams.toFixed(0), b: quads.toFixed(0) }),
         fix: addFix(['biceps_femoris', 'semitendinosus'], inPlan, weekly, perWorkout, ['rectus_femoris', 'vastus_lateralis']) });
     }
     // regeneracja: ta sama partia mocno trenowana dzień po dniu (w którymkolwiek tygodniu cyklu)
@@ -277,7 +278,7 @@ export function analyzePlan(plan, workouts) {
         if (mean(GROUP_MEMBERS[g], perWorkout[a]) >= 4 && mean(GROUP_MEMBERS[g], perWorkout[b]) >= 4) {
           flagged.add(g);
           const d1 = DAYS[i % 7], d2 = DAYS[(i + 1) % 7];
-          warnings.push({ level: 'warn', text: `${g}: mocny trening dzień po dniu (${d1.short} → ${d2.short}). Duże partie potrzebują ok. 48 h regeneracji – rozważ inne rozłożenie dni lub lżejszy wariant.`,
+          warnings.push({ level: 'warn', text: t('{g}: mocny trening dzień po dniu ({a} → {b}). Duże partie potrzebują ok. 48 h regeneracji – rozważ inne rozłożenie dni lub lżejszy wariant.', { g: t(g), a: t(d1.short), b: t(d2.short) }),
             fix: !schedule.auto ? [{ kind: 'autoDays' }] : schedule.n > 3 ? [{ kind: 'sessions', value: schedule.n - 1 }] : [] });
         }
       }
@@ -286,15 +287,15 @@ export function analyzePlan(plan, workouts) {
     if (over.length) {
       const ids = over.map((m) => m.id);
       const items = inPlan.flatMap((w) => w.items.filter((it) => it.sets > 2 && ids.some((id) => (CATALOG_BY_ID[it.exId]?.muscles[id] ?? 0) >= 0.5)).map((it) => [w.id, it.exId]));
-      warnings.push({ level: 'info', text: `Bardzo duża objętość: ${names(ids)}. Więcej nie zawsze znaczy lepiej.`,
-        fix: items.length ? [{ kind: 'sets', items, label: 'o 1 serię mniej w ćwiczeniach na te mięśnie' }] : [] });
+      warnings.push({ level: 'info', text: t('Bardzo duża objętość: {m}. Więcej nie zawsze znaczy lepiej.', { m: names(ids) }),
+        fix: items.length ? [{ kind: 'sets', items, label: t('o 1 serię mniej w ćwiczeniach na te mięśnie') }] : [] });
     }
     // mięśnie bez minimum bodźca – zawsze na widoku (nawet gdy reszta partii jest w porządku)
     const low = MUSCLES.filter((m) => weekly[m.id] < 3).map((m) => m.id);
-    if (low.length) warnings.push({ level: 'warn', text: `Za mało pracy (< 3 serie tygodniowo): ${names(low.slice(0, 4))}${low.length > 4 ? ` i ${low.length - 4} inne` : ''}.`,
+    if (low.length) warnings.push({ level: 'warn', text: `${t('Za mało pracy (< 3 serie tygodniowo):')} ${names(low.slice(0, 4))}${low.length > 4 ? ` ${t('i {n} inne', { n: low.length - 4 })}` : ''}.`,
       fix: addFix(low, inPlan, weekly, perWorkout) });
     if (!warnings.some((w) => w.level === 'warn') && trained >= MUSCLES.length * 0.85) {
-      warnings.push({ level: 'ok', text: 'Plan jest dobrze zbalansowany. Prawie wszystkie mięśnie dostają odpowiedni bodziec.' });
+      warnings.push({ level: 'ok', text: t('Plan jest dobrze zbalansowany. Prawie wszystkie mięśnie dostają odpowiedni bodziec.') });
     }
   }
   return { weekly, perWorkout, schedule, groups, trained, optimal, warnings, recommendations: recommend(inPlan, weekly, perWorkout) };

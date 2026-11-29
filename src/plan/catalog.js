@@ -1,3 +1,4 @@
+import { tr, t } from '../i18n.js';
 // Katalog ćwiczeń do planu treningowego.
 // muscles: udział mięśnia w ćwiczeniu – 1 = główny, 0.5–0.75 = pomocniczy, 0.25 = stabilizujący.
 // "Efektywne serie" mięśnia = serie × udział (tak liczymy tygodniową objętość).
@@ -177,6 +178,8 @@ const INFO = {
   farmer: ['Idziesz z ciężkimi hantlami w dłoniach, trzymając prostą sylwetkę.', 'Barki w dół, tułów nie przechyla się na boki.'],
 };
 for (const ex of CATALOG) [ex.how, ex.tip] = INFO[ex.id] ?? ['', ''];
+// wersja językowa: nazwy i opisy (kategoria i sprzęt zostają po polsku – służą też jako klucze; tłumaczymy je przy wyświetlaniu)
+for (const ex of CATALOG) tr(ex, 'name', 'how', 'tip', 'repsLabel');
 
 // ---------- Jednostki serii ----------
 export const measureOf = (ex) => ex?.measure ?? 'reps';
@@ -193,10 +196,11 @@ export const fmtSets = (ex, it) => `${it.sets} × ${fmtAmount(ex, it.reps)}`;
 const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise']);
 export const loadOf = (ex) => ex?.load ?? (NO_LOAD.has(ex?.id) ? 'none' : ['masa ciała', 'guma', 'drążek', 'poręcze', 'ławka'].includes(ex?.equipment) ? 'body' : 'kg');
 // jak dociążyć ćwiczenie z masą ciała – podpowiedź przy przełączniku „+ Obciążenie”
+// (teksty: klucze słownika – t('talerz na plecach') itd.; lista dla tools/i18n-keys.mjs poniżej)
 const ADD_LOAD = { pushup: 'talerz na plecach', dips: 'pas z obciążeniem', pullup: 'pas z obciążeniem', back_ext: 'talerz trzymany przy klatce',
   squat: 'hantel trzymany oburącz przy klatce', calf_raise: 'hantle w dłoniach', plank: 'talerz na plecach',
   crunch: 'talerz trzymany przy klatce' };
-export const addLoadHint = (ex) => ADD_LOAD[ex?.id] ?? 'dodatkowy ciężar';
+export const addLoadHint = (ex) => t(ADD_LOAD[ex?.id] ?? 'dodatkowy ciężar');
 
 // Zamienniki: ćwiczenia angażujące te same mięśnie (podobieństwo kosinusowe wektorów udziału mięśni).
 // Zwraca [{ ex, sim }] od najbardziej podobnego; pomija ćwiczenia, które z tym nie mają wiele wspólnego.

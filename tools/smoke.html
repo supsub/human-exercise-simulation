@@ -33,6 +33,7 @@ async function open(setup = () => {}, mock = null, query = '') {
   // w innej karcie), zapisuje plan gościa i nadpisuje dane przygotowane dla następnego testu
   frame.src = 'about:blank'; await sleep(50);
   localStorage.clear();
+  localStorage.setItem('hes.lang', 'pl');   // przeglądarka testowa jest po angielsku – scenariusze domyślnie po polsku (wersję angielską testuje osobny scenariusz)
   setup();
   window.__hesFetch = mock ? (url, opts = {}, w) => mock(String(url?.url ?? url), opts, w) ?? w.fetch(url, opts) : null;
   await new Promise((r) => { frame.onload = r; frame.src = '../index.html' + query; });
@@ -511,6 +512,79 @@ const tests = {
     $('#d-alts .alt-arrow[data-d="1"]').click();
     await waitFor(() => !/Wyciskanie sztangi/.test($('#pb-name').textContent), 'strzałka › po przewinięciu');
     check(Math.abs(det.scrollTop - before) < 30 && pinned(), `przeskoczenie na zamiennik przewinęło widok (było ${before}, jest ${det.scrollTop})`);
+  },
+  async 'język: przełącznik w ustawieniach (Polski / English), wybór zostaje po odświeżeniu'() {
+    await open(() => localStorage.setItem('hes.lang', 'pl'));
+    await waitFor(() => !visible('#app-loading') && /Treningów w tygodniu/.test(doc().body.innerText), 'start po polsku');
+    check($('#lang-switch [data-lang="pl"]').getAttribute('aria-checked') === 'true', 'przełącznik nie pokazuje polskiego');
+    $('#settings-open').click();
+    const reloaded = new Promise((r) => (frame.onload = r));
+    $('#lang-switch [data-lang="en"]').click();
+    await Promise.race([reloaded, sleep(8000)]); hook();
+    await waitFor(() => /Workouts per week/.test(doc().body?.innerText ?? '') && !visible('#app-loading'), 'po przełączeniu – angielski');
+    check(localStorage.getItem('hes.lang') === 'en' && $('#lang-switch [data-lang="en"]').getAttribute('aria-checked') === 'true', 'wybór języka nie został zapamiętany');
+    check(doc().documentElement.lang === 'en', 'atrybut lang strony nie jest „en”');
+    localStorage.removeItem('hes.lang');
+  },
+  async 'wersja angielska: wszystkie główne widoki bez polskich tekstów i bez brakujących tłumaczeń'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], now = new Date(), wd = ALL[(now.getDay() + 6) % 7];
+    const ago = (n) => isoOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - n));
+    await open(() => { localStorage.setItem('hes.lang', 'en'); localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'My plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Workout A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'plank', sets: 2, reps: 45 }, { exId: 'pushup', sets: 3, reps: 10 }, { exId: 'band_walk', sets: 2, reps: 12 }] }], currentId: 'g1',
+      sessions: [{ id: 'old', date: ago(3), planId: 'g1', workoutId: 'gw', name: 'Workout A', finished: true, upd: 1, planned: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'plank', sets: 2, reps: 45 }],
+        items: [{ exId: 'bench', sets: [{ reps: 8, kg: 50, done: true }, { reps: 8, kg: 55, done: true }] }] }] })); });
+    const seen = [];
+    const grab = (where) => seen.push([where, doc().body.innerText + ' ' + [...doc().querySelectorAll('[title], [placeholder], [aria-label]')].map((e) => `${e.title} ${e.placeholder ?? ''} ${e.getAttribute('aria-label') ?? ''}`).join(' ')]);
+    try {
+      await waitFor(() => !visible('#app-loading') && $('#plan-days [data-ex="bench"] .item-row'), 'start (EN)');
+      check(doc().documentElement.lang === 'en' && /Workouts per week/.test(doc().body.innerText), 'aplikacja nie jest po angielsku');
+      grab('plan');
+      // ćwiczenie: panel serii, opis, błędy (z wybranym błędem), mięśnie, zamienniki
+      $('#plan-days [data-ex="bench"] .item-row').click();
+      await waitFor(() => $('#plan-days .item-edit') && visible('#pb-chips'), 'panel ćwiczenia');
+      grab('panel serii');
+      for (const sec of ['info', 'tech', 'muscles']) { $(`#pb-chips [data-sec="${sec}"]`).click(); await sleep(60); grab(sec); }
+      $('#pb-chips [data-sec="tech"]').click(); await sleep(30);
+      $('.mistake-btn.bad')?.click(); await sleep(80); grab('błąd techniki');
+      $('#pb-chips [data-sec="muscles"]').click(); await sleep(30);
+      $('.alt-toggle').click(); await waitFor(() => $('#d-alts .alt-chip'), 'zamienniki');
+      $('#d-alts .alt-arrow[data-d="1"]').click(); await sleep(80); grab('zamienniki');
+      $('#plan-days [data-ex="pushup"] .item-row').click(); await waitFor(() => visible('#load-switch'), 'przełącznik obciążenia');
+      $('#load-switch .ses-load-b[data-w="1"]').click(); await sleep(60); grab('obciążenie');
+      $('#plan-days [data-ex="band_walk"] .item-row').click(); await sleep(60); grab('kroki');
+      // lista ćwiczeń (dodawanie)
+      $('#plan-days .add-ex').click(); await waitFor(() => $('#picker-list .pick'), 'lista ćwiczeń'); grab('lista ćwiczeń');
+      $('#picker-close').click(); await sleep(30);
+      // analiza
+      $('#mobile-tabs [data-tab="analysis"]').click(); await sleep(80); grab('analiza');
+      // kalendarz: dzień z historią, dziś – trening dnia, przeniesienie
+      $('#mobile-tabs [data-tab="calendar"]').click();
+      await waitFor(() => $('.cal-grid'), 'kalendarz');
+      await setPlanFrom('g1', ago(14)); grab('kalendarz');
+      if (!$(`.cal-d[data-iso="${ago(3)}"]`)) $('.cal-prev').click();
+      $(`.cal-d[data-iso="${ago(3)}"]`).click(); await waitFor(() => $('.cal-detail .ses-sum'), 'podsumowanie dnia'); grab('podsumowanie');
+      if (!$('.cal-d.today')) $('.cal-next').click();
+      $('.cal-d.today').click(); await waitFor(() => $('.cal-start'), 'dziś');
+      $('.cal-move').click(); await sleep(40); grab('przenoszenie');
+      $('.cal-move-cancel').click(); await sleep(20);
+      $('.cal-start').click(); await waitFor(() => $('.ses-ex'), 'trening dnia'); grab('trening dnia');
+      $('.ses-ex.open .ses-del').click(); await waitFor(() => $('.ses-removed'), 'pominięte'); grab('pominięte');
+      $('.ses-ex-head').click(); await sleep(40); grab('trening – karta');
+      // okna i ustawienia
+      $('.ses-remove').click(); await waitFor(() => $('.dlg-back'), 'okno usuwania'); grab('okno'); $('.dlg-cancel').click(); await sleep(150);
+      $('.ses-finish').click(); await waitFor(() => $('.cal-grid'), 'po zakończeniu'); grab('po zakończeniu');
+      $('#settings-open').click(); await sleep(40); grab('ustawienia');
+      $('#auth-open').click(); await sleep(40); grab('konto');
+    } finally {
+      const miss = [...(win().__i18nMissing ?? [])];
+      check(!miss.length, `brakujące tłumaczenia: ${miss.slice(0, 8).join(' | ')}`);
+      const PL = /[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]|\b(Trening|Dodaj|Zacznij|Pokaż|serie|serii|powt\.|kroków|Brak|Opis|Zapisz|Anuluj|Usuń|Ustaw|cofnij|dzień|Dziś|tydzień)\b/;
+      for (const [where, txt] of seen) {
+        const words = (txt.match(/[^\s]+/g) ?? []).filter((w) => PL.test(w) && !/^(Polski)$/.test(w));
+        check(!words.length, `polskie słowa w widoku „${where}”: ${[...new Set(words)].slice(0, 10).join(' ')}`);
+      }
+      localStorage.removeItem('hes.lang');
+    }
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];

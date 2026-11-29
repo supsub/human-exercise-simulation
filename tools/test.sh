@@ -11,6 +11,11 @@ python3 tools/serve.py $PORT & SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
 for _ in $(seq 50); do curl -s -o /dev/null "http://127.0.0.1:$PORT/index.html" && break; sleep 0.1; done
 
+# słownik angielski: każdy tekst z kodu (t(…), data-i18n) i każda treść ćwiczeń ma tłumaczenie
+if ! miss=$(node tools/i18n-keys.mjs --missing en 2>&1) || ! echo "$miss" | grep -q '^0 kluczy'; then
+  echo "✘ brakujące tłumaczenia (node tools/i18n-keys.mjs --missing en):"; echo "$miss" | head -20; I18N_FAIL=1
+fi
+
 P=${PARTS:-6}
 URL="http://127.0.0.1:$PORT"
 JOBS=()
@@ -25,5 +30,6 @@ echo "$out"
 ANNOTATE='^(✘|BŁĘDY|BRAK)|^[a-z0-9_]+ (\[[^]]+\] |chwyt: )'
 [ -n "$GITHUB_ACTIONS" ] && echo "$out" | grep -E "$ANNOTATE" | sed 's/^/::error title=Testy::/'
 echo "czas: $(( $(date +%s) - start )) s"
+[ -n "$I18N_FAIL" ] && status=1
 [ $status = 0 ] && echo "WSZYSTKO OK" || echo "SĄ BŁĘDY – nie wdrażać"
 exit $status

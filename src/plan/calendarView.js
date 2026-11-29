@@ -6,10 +6,8 @@
 import { DAYS, isoDate, parseDate, mondayOf } from './analysis.js';
 import { CATALOG_BY_ID, fmtSets, fmtAmount } from './catalog.js';
 import { sessionStats } from './sessionView.js';
+import { t, MONTHS, weekdayOf, dayMonth } from '../i18n.js';
 
-const MONTHS = ['styczeń', 'luty', 'marzec', 'kwiecień', 'maj', 'czerwiec', 'lipiec', 'sierpień', 'wrzesień', 'październik', 'listopad', 'grudzień'];
-const MONTHS_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
-const WEEKDAYS = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let month = null;     // pierwszy dzień pokazywanego miesiąca
@@ -31,17 +29,17 @@ function sessionSummary(ses, ctx) {
   for (const it of planned) {
     const ex = CATALOG_BY_ID[it.exId]; if (!ex) continue;
     const got = ses.skipped ? null : ses.items.find((x) => x.exId === it.exId);
-    if (!got) { rows.push(`<li class="removed" data-ex="${ex.id}"><s>${esc(ex.name)} ${fmtSets(ex, it)}</s> <span class="tag">${ses.skipped ? 'nie wykonano' : 'pominięte'}</span></li>`); continue; }
+    if (!got) { rows.push(`<li class="removed" data-ex="${ex.id}"><s>${esc(ex.name)} ${fmtSets(ex, it)}</s> <span class="tag">${ses.skipped ? t('nie wykonano') : t('pominięte')}</span></li>`); continue; }
     const cut = Math.max(0, it.sets - got.sets.length);
     rows.push(`<li data-ex="${ex.id}"><span class="sname">${esc(ex.name)}</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}${
-      Array.from({ length: cut }, () => `<span class="sset cut" title="Seria usunięta w tym dniu"><s>${fmtAmount(ex, it.reps)}</s> usunięta</span>`).join('')}</span></li>`);
+      Array.from({ length: cut }, () => `<span class="sset cut" title="${t('Seria usunięta w tym dniu')}"><s>${fmtAmount(ex, it.reps)}</s> ${t('usunięta')}</span>`).join('')}</span></li>`);
   }
   for (const got of ses.skipped ? [] : ses.items.filter((x) => !planned.some((it) => it.exId === x.exId))) {
     const ex = CATALOG_BY_ID[got.exId]; if (!ex) continue;
-    rows.push(`<li class="added" data-ex="${ex.id}"><span class="sname">${esc(ex.name)}</span> <span class="tag">+ dodane</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}</span></li>`);
+    rows.push(`<li class="added" data-ex="${ex.id}"><span class="sname">${esc(ex.name)}</span> <span class="tag">${t('+ dodane')}</span> <span class="ssets">${got.sets.map((x) => setChip(ex, x)).join('')}</span></li>`);
   }
   return `<div class="cal-w">${ses.workoutId ? `<i class="wbadge" style="--c:${ctx.color(ses.workoutId)}">${ctx.letter(ses.workoutId)}</i>` : ''} <b>${esc(ses.name)}</b></div>
-    <ul class="cal-items ses-sum">${rows.join('') || '<li class="muted">bez ćwiczeń</li>'}</ul>`;
+    <ul class="cal-items ses-sum">${rows.join('') || `<li class="muted">${t('bez ćwiczeń')}</li>`}</ul>`;
 }
 export function resetCalendar() { month = null; day = null; }
 // po „Zakończ trening”: kalendarz pokazuje ten dzień, a jego kafelek raz odgrywa animację „wykonany”
@@ -55,7 +53,7 @@ export function renderCalendar(el, ctx) {
   const today = new Date(), todayIso = isoDate(today);
   day ??= todayIso;
   month ??= new Date(parseDate(day).getFullYear(), parseDate(day).getMonth(), 1);
-  const short = (iso) => { const d = parseDate(iso); return `${d.getDate()} ${MONTHS_GEN[d.getMonth()]}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
+  const short = (iso) => { const d = parseDate(iso); return `${dayMonth(d)}${d.getFullYear() !== today.getFullYear() ? ` ${d.getFullYear()}` : ''}`; };
   const first = mondayOf(month), last = new Date(month.getFullYear(), month.getMonth() + 1, 0);
 
   // kafelki dni
@@ -68,7 +66,7 @@ export function renderCalendar(el, ctx) {
     const start = act && act.from === iso;
     const cls = ['cal-d', d.getMonth() !== month.getMonth() && 'other', iso === todayIso && 'today', iso === day && 'picked', iso < todayIso && 'past',
       act && 'in-plan', start && 'p-start', ses && (ses.movedTo ? 'moved' : ses.skipped ? 'skipped' : ses.finished ? 'done' : 'live'), mvIn && 'moved-in', ses?.finished && iso === celebrate && 'just-done'].filter(Boolean).join(' ');
-    const title = [act ? `Plan: ${act.plan.name}` : 'bez planu', ses ? `${ses.name} – ${ses.movedTo ? `przeniesiony na ${short(ses.movedTo)}` : ses.skipped ? 'pominięty' : ses.finished ? 'wykonany' : 'w trakcie'}` : w ? `${w.name}${mvIn ? ` – przeniesiony z ${short(mvIn.date)}` : ''}` : 'odpoczynek'].join(' · ');
+    const title = [act ? `${t('Plan:')} ${act.plan.name}` : t('bez planu'), ses ? `${ses.name} – ${ses.movedTo ? `${t('przeniesiony na')} ${short(ses.movedTo)}` : ses.skipped ? t('pominięty') : ses.finished ? t('wykonany') : t('w trakcie')}` : w ? `${w.name}${mvIn ? ` – ${t('przeniesiony z')} ${short(mvIn.date)}` : ''}` : t('odpoczynek')].join(' · ');
     cells.push(`<button class="${cls}" data-iso="${iso}" style="--i:${i};${pc ? `--pc:${pc}` : ''}" title="${esc(title)}">
       ${start ? '<i class="cal-flag">▸</i>' : ''}<span class="n">${d.getDate()}</span>
       ${w ? `<i class="wbadge" style="--c:${ctx.color(id)}">${ctx.letter(id)}</i>` : ses ? '<i class="wbadge" style="--c:#8d98aa">•</i>' : '<i class="cal-rest"></i>'}
@@ -81,64 +79,64 @@ export function renderCalendar(el, ctx) {
   const dot = (p) => `<i class="pdot" style="--pc:${ctx.planColor(p.id)}"></i>`;
   const planBox = editing || !ctx.periods.length
     ? `<div class="cal-plan edit">
-        <div class="cal-plan-label">${ctx.periods.length ? 'Zmień realizowany plan' : 'Który plan realizujesz?'}</div>
+        <div class="cal-plan-label">${ctx.periods.length ? t('Zmień realizowany plan') : t('Który plan realizujesz?')}</div>
         <div class="cal-plan-row">
           <select class="cal-plan-sel">${ctx.plans.map((p) => `<option value="${p.id}" ${p.id === (now?.plan.id ?? ctx.plans[0]?.id) ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
         </div>
-        <div class="cal-plan-row"><span class="muted">od dnia</span><input class="cal-plan-from" type="date" value="${ctx.periods.length ? defFrom : isoDate(mondayOf(today))}">
-          <button class="primary small cal-plan-set">Ustaw</button>${ctx.periods.length ? '<button class="link small cal-plan-cancel">anuluj</button>' : ''}</div>
-        <div class="muted small">Wcześniejsze dni zostaną przy dotychczasowym planie, wykonane treningi – w historii.</div>
+        <div class="cal-plan-row"><span class="muted">${t('od dnia')}</span><input class="cal-plan-from" type="date" value="${ctx.periods.length ? defFrom : isoDate(mondayOf(today))}">
+          <button class="primary small cal-plan-set">${t('Ustaw')}</button>${ctx.periods.length ? `<button class="link small cal-plan-cancel">${t('anuluj')}</button>` : ''}</div>
+        <div class="muted small">${t('Wcześniejsze dni zostaną przy dotychczasowym planie, wykonane treningi – w historii.')}</div>
       </div>`
     : `<div class="cal-plan" style="--pc:${now ? ctx.planColor(now.plan.id) : 'var(--muted)'}">
-        <div class="cal-plan-label">Realizowany plan</div>
-        <div class="cal-plan-now">${now ? `${dot(now.plan)}<b>${esc(now.plan.name)}</b><span class="muted">od ${short(now.from)}</span>` : '<span class="muted">— brak na dziś</span>'}
-          <button class="chip cal-plan-edit">Zmień plan</button></div>
+        <div class="cal-plan-label">${t('Realizowany plan')}</div>
+        <div class="cal-plan-now">${now ? `${dot(now.plan)}<b>${esc(now.plan.name)}</b><span class="muted">${t('od')} ${short(now.from)}</span>` : `<span class="muted">${t('— brak na dziś')}</span>`}
+          <button class="chip cal-plan-edit">${t('Zmień plan')}</button></div>
         ${next.length || past.length ? `<div class="cal-timeline">
-          ${past.length ? `<span class="muted">Wcześniej:</span> ${past.map((x) => `<span class="seg-t">${dot(x.plan)}${esc(x.plan.name)} <span class="muted">${short(x.from)} – ${x.to ? short(x.to) : '…'}</span></span>`).join('')}` : ''}
-          ${next.length ? `<span class="muted">Potem:</span> ${next.map((x) => `<span class="seg-t">${dot(x.plan)}${esc(x.plan.name)} <span class="muted">od ${short(x.from)}</span></span>`).join('')}` : ''}
+          ${past.length ? `<span class="muted">${t('Wcześniej:')}</span> ${past.map((x) => `<span class="seg-t">${dot(x.plan)}${esc(x.plan.name)} <span class="muted">${short(x.from)} – ${x.to ? short(x.to) : '…'}</span></span>`).join('')}` : ''}
+          ${next.length ? `<span class="muted">${t('Potem:')}</span> ${next.map((x) => `<span class="seg-t">${dot(x.plan)}${esc(x.plan.name)} <span class="muted">${t('od')} ${short(x.from)}</span></span>`).join('')}` : ''}
         </div>` : ''}
       </div>`;
 
   // wybrany dzień
   const picked = parseDate(day), pid = ctx.plannedFor(picked), pw = pid && ctx.workout(pid), act = ctx.activeOn(day);
-  const label = `${day === todayIso ? 'Dziś · ' : ''}${WEEKDAYS[(picked.getDay() + 6) % 7]}, ${picked.getDate()} ${MONTHS_GEN[picked.getMonth()]}`;
+  const label = `${day === todayIso ? `${t('Dziś')} · ` : ''}${weekdayOf(picked)}, ${dayMonth(picked)}`;
   const ses = ctx.sessionOn(day), canLog = day <= todayIso, mvIn = !ses && ctx.moveInto(day);
-  const dayName = (iso) => { const d = parseDate(iso), rel = iso === todayIso ? 'dziś' : iso === isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)) ? 'jutro' : iso === isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)) ? 'wczoraj' : WEEKDAYS[(d.getDay() + 6) % 7]; return `${rel}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`; };
+  const dayName = (iso) => { const d = parseDate(iso), rel = iso === todayIso ? t('dziś') : iso === isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)) ? t('jutro') : iso === isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)) ? t('wczoraj') : weekdayOf(d); return `${rel}, ${dayMonth(d)}`; };
   // wolne dni (bez treningu w planie i bez zapisu) w promieniu tygodnia – najbliższe najpierw
   const freeDays = () => Array.from({ length: 12 }, (_, k) => { const n = (k >> 1) + 1, d = parseDate(day); d.setDate(d.getDate() + (k % 2 ? n : -n)); return d; })
     .filter((d) => !ctx.sessionOn(isoDate(d)) && !ctx.plannedFor(d)).map(isoDate).slice(0, 8);
   const moveBox = () => { const f = freeDays(); return `<div class="cal-move">
-      <div class="muted small">Kiedy zrobisz (albo zrobiłeś) ten trening zamiast tego dnia?</div>
-      <div class="cal-move-days">${f.length ? f.map((iso) => `<button class="chip cal-move-to" data-iso="${iso}">${dayName(iso)}</button>`).join('') : '<span class="muted small">Brak wolnych dni w pobliżu.</span>'}</div>
-      <button class="link small cal-move-cancel">anuluj</button></div>`; };
-  const moveBtn = (wid) => moving ? moveBox() : `<button class="chip move-chip cal-move" data-w="${wid}" title="Trening odrobiony / do odrobienia w innym dniu">↔ Przenieś na inny dzień</button>`;
+      <div class="muted small">${t('Kiedy zrobisz (albo zrobiłeś) ten trening zamiast tego dnia?')}</div>
+      <div class="cal-move-days">${f.length ? f.map((iso) => `<button class="chip cal-move-to" data-iso="${iso}">${dayName(iso)}</button>`).join('') : `<span class="muted small">${t('Brak wolnych dni w pobliżu.')}</span>`}</div>
+      <button class="link small cal-move-cancel">${t('anuluj')}</button></div>`; };
+  const moveBtn = (wid) => moving ? moveBox() : `<button class="chip move-chip cal-move" data-w="${wid}" title="${t('Trening odrobiony / do odrobienia w innym dniu')}">${t('↔ Przenieś na inny dzień')}</button>`;
   const others = (act?.plan.variants ?? []).map((id) => ctx.workout(id)).filter((w) => w && w.id !== pid);
   const isToday = day === todayIso;
   const chip = (w, cls) => `<button class="chip ${cls}" data-w="${w.id}"><i class="wbadge" style="--c:${ctx.color(w.id)}">${ctx.letter(w.id)}</i> ${esc(w.name)}</button>`;
   // warianty do wyboru: z planu tego dnia; dzień bez planu (np. przed pierwszym okresem) – z obecnego planu, inaczej wszystkie treningi
   const all = (act ?? ctx.activeOn(todayIso))?.plan.variants.map((id) => ctx.workout(id)).filter(Boolean) ?? ctx.allWorkouts;
   const actions = ses?.movedTo
-    ? `<div class="cal-ses moved">↪ Przeniesiony na <b>${dayName(ses.movedTo)}</b> <button class="link small cal-undo" title="Wróć do tego dnia">cofnij</button></div>
-       <button class="chip cal-goto" data-iso="${ses.movedTo}">Pokaż ${dayName(ses.movedTo)}</button>`
+    ? `<div class="cal-ses moved">↪ ${t('Przeniesiony na')} <b>${dayName(ses.movedTo)}</b> <button class="link small cal-undo" title="${t('Wróć do tego dnia')}">${t('cofnij')}</button></div>
+       <button class="chip cal-goto" data-iso="${ses.movedTo}">${t('Pokaż')} ${dayName(ses.movedTo)}</button>`
     : ses?.skipped
-    ? `<div class="cal-ses skipped">✕ Pominięty: <b>${esc(ses.name)}</b> <button class="link small cal-undo" title="Usuń oznaczenie">cofnij</button></div>`
+    ? `<div class="cal-ses skipped">✕ ${t('Pominięty:')} <b>${esc(ses.name)}</b> <button class="link small cal-undo" title="${t('Usuń oznaczenie')}">${t('cofnij')}</button></div>`
     : ses
-    ? (() => { const st = sessionStats(ses); return `<div class="cal-ses ${ses.finished ? 'done' : ''}">${ses.finished ? '✓ Wykonany' : '● W trakcie'}: <b>${esc(ses.name)}</b> · ${st.done}/${st.total} serii
-          <button class="link small cal-undo" title="Usuń zapis tego dnia">cofnij</button></div>
-        <button class="primary cal-open">${ses.finished ? 'Pokaż trening' : 'Wróć do treningu'}</button>`; })()
+    ? (() => { const st = sessionStats(ses); return `<div class="cal-ses ${ses.finished ? 'done' : ''}">${ses.finished ? t('✓ Wykonany') : t('● W trakcie')}: <b>${esc(ses.name)}</b> · ${st.done}/${st.total} ${t('serii')}
+          <button class="link small cal-undo" title="${t('Usuń zapis tego dnia')}">${t('cofnij')}</button></div>
+        <button class="primary cal-open">${ses.finished ? t('Pokaż trening') : t('Wróć do treningu')}</button>`; })()
     : !canLog ? (pw && !mvIn ? moveBtn(pid) : '')
     : pw
       // dzień z treningiem w planie: dziś – start (szybkie odhaczenie obok), wcześniej – szybkie odhaczenie (szczegóły obok)
-      ? `${isToday ? `<button class="primary cal-start" data-w="${pid}">▶ Zacznij trening</button>
-           <button class="chip done-chip cal-quick" data-w="${pid}">✓ Oznacz jako wykonany</button>`
-         : `<button class="primary done-btn cal-quick" data-w="${pid}">✓ Oznacz jako wykonany</button>
-           <button class="link small cal-start" data-w="${pid}">zapisz ze szczegółami (serie, ciężary)</button>`}
-         <button class="chip skip-chip cal-skip" data-w="${pid}" title="Oznacz, że w tym dniu nie było treningu">✕ Nie trenowałem</button>
+      ? `${isToday ? `<button class="primary cal-start" data-w="${pid}">${t('▶ Zacznij trening')}</button>
+           <button class="chip done-chip cal-quick" data-w="${pid}">${t('✓ Oznacz jako wykonany')}</button>`
+         : `<button class="primary done-btn cal-quick" data-w="${pid}">${t('✓ Oznacz jako wykonany')}</button>
+           <button class="link small cal-start" data-w="${pid}">${t('zapisz ze szczegółami (serie, ciężary)')}</button>`}
+         <button class="chip skip-chip cal-skip" data-w="${pid}" title="${t('Oznacz, że w tym dniu nie było treningu')}">${t('✕ Nie trenowałem')}</button>
          ${mvIn ? '' : moveBtn(pid)}
-         ${others.length ? `<div class="cal-other">inny trening: ${others.map((w) => chip(w, isToday ? 'cal-start' : 'cal-quick')).join(' ')}</div>` : ''}`
+         ${others.length ? `<div class="cal-other">${t('inny trening:')} ${others.map((w) => chip(w, isToday ? 'cal-start' : 'cal-quick')).join(' ')}</div>` : ''}`
       // dzień bez treningu w planie (np. dodatkowy trening w niedzielę)
-      : all.length ? `<div class="cal-other">${isToday ? 'Zacznij trening:' : 'Oznacz jako wykonany:'} ${all.map((w) => chip(w, isToday ? 'cal-start' : 'cal-quick')).join(' ')}</div>
-          ${isToday ? `<div class="cal-other">albo szybko oznacz jako wykonany: ${all.map((w) => chip(w, 'cal-quick')).join(' ')}</div>` : ''}` : '';
+      : all.length ? `<div class="cal-other">${isToday ? t('Zacznij trening:') : t('Oznacz jako wykonany:')} ${all.map((w) => chip(w, isToday ? 'cal-start' : 'cal-quick')).join(' ')}</div>
+          ${isToday ? `<div class="cal-other">${t('albo szybko oznacz jako wykonany:')} ${all.map((w) => chip(w, 'cal-quick')).join(' ')}</div>` : ''}` : '';
 
   const layout = `${month.getTime()}|${JSON.stringify(ctx.periods.map((x) => [x.plan.id, x.from]))}`;
   const animate = layout !== lastLayout;
@@ -146,20 +144,20 @@ export function renderCalendar(el, ctx) {
   el.innerHTML = `
     ${planBox}
     <div class="cal-head">
-      <button class="cal-nav cal-prev" title="Poprzedni miesiąc">‹</button>
+      <button class="cal-nav cal-prev" title="${t('Poprzedni miesiąc')}">‹</button>
       <div class="cal-month">${MONTHS[month.getMonth()]} <span>${month.getFullYear()}</span></div>
-      <button class="cal-nav cal-next" title="Następny miesiąc">›</button>
-      ${day !== todayIso || month.getMonth() !== today.getMonth() ? '<button class="chip cal-today">Dziś</button>' : ''}
+      <button class="cal-nav cal-next" title="${t('Następny miesiąc')}">›</button>
+      ${day !== todayIso || month.getMonth() !== today.getMonth() ? `<button class="chip cal-today">${t('Dziś')}</button>` : ''}
     </div>
     ${inMonth.size ? `<div class="cal-legend">${[...inMonth.values()].map((x) => `<span>${dot(x.plan)}${esc(x.plan.name)}</span>`).join('')}</div>` : ''}
-    <div class="cal-grid${animate ? ' anim' : ''}">${DAYS.map((d) => `<span class="cal-wd">${d.short}</span>`).join('')}${cells.join('')}</div>
+    <div class="cal-grid${animate ? ' anim' : ''}">${DAYS.map((d) => `<span class="cal-wd">${t(d.short)}</span>`).join('')}${cells.join('')}</div>
     <div class="cal-detail" style="${act ? `--pc:${ctx.planColor(act.plan.id)}` : ''}">
       <div class="cal-date">${label}${act && !ses ? ` <span class="cal-dplan">${dot(act.plan)}${esc(act.plan.name)}</span>` : ''}</div>
-      ${mvIn ? `<div class="cal-moved-in">↩ Przeniesiony z: <b>${dayName(mvIn.date)}</b> <button class="link small cal-unmove" title="Przywróć trening na tamten dzień">cofnij</button></div>` : ''}
+      ${mvIn ? `<div class="cal-moved-in">↩ ${t('Przeniesiony z:')} <b>${dayName(mvIn.date)}</b> <button class="link small cal-unmove" title="${t('Przywróć trening na tamten dzień')}">${t('cofnij')}</button></div>` : ''}
       ${ses && !ses.movedTo ? sessionSummary(ses, ctx) : pw ? `<div class="cal-w"><i class="wbadge" style="--c:${ctx.color(pid)}">${ctx.letter(pid)}</i> <b>${esc(pw.name)}</b>
-        <span class="muted">${pw.items.length ? `${pw.items.length} ćw.` : 'pusty'}</span></div>
+        <span class="muted">${pw.items.length ? `${pw.items.length} ${t('ćw.')}` : t('pusty')}</span></div>
         <ul class="cal-items">${pw.items.map((it) => { const ex = CATALOG_BY_ID[it.exId]; return ex ? `<li data-ex="${ex.id}">${esc(ex.name)} <span class="muted">${fmtSets(ex, it)}</span></li>` : ''; }).join('')}</ul>`
-      : `<div class="muted">${act ? 'Dzień odpoczynku' : 'Bez planu w tym dniu'}</div>`}
+      : `<div class="muted">${act ? t('Dzień odpoczynku') : t('Bez planu w tym dniu')}</div>`}
       <div class="cal-actions">${actions}</div>
     </div>`;
 
@@ -192,7 +190,7 @@ export function renderCalendar(el, ctx) {
   // ćwiczenie z listy dnia: stuknięcie pokazuje je na modelu (jak w planie i w treningu)
   el.querySelectorAll('.cal-items li[data-ex]').forEach((li) => {
     li.classList.toggle('cur', li.dataset.ex === ctx.selectedExId);
-    li.title = 'Pokaż na modelu';
+    li.title = t('Pokaż na modelu');
     li.onclick = () => ctx.onShowExercise?.(li.dataset.ex);
   });
   el.querySelectorAll('.cal-d').forEach((b) => (b.onclick = () => {

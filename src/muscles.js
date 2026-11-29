@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 // Definicje mięśni (z podziałem na głowy/części): nazwa, grupa i umiejscowienie na manekinie.
 //
 // bone: część szkieletu, do której przyczepiony jest mięsień
@@ -116,4 +117,6 @@ export const MUSCLES = [
     bone: 'shin', pos: [0.02, -0.16, 0.042], r: [0.021, 0.125, 0.02], shape: 'tearUp', mirror: true },
 ];
 
+// wersja językowa: nazwy (grupa zostaje po polsku – służy jako klucz; tłumaczona przy wyświetlaniu)
+for (const m of MUSCLES) tr(m, 'name');
 export const MUSCLE_BY_ID = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));

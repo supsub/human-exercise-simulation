@@ -9,6 +9,7 @@ import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange,
 import { renderCalendar, celebrateDay } from './calendarView.js';
 import { sortable } from './reorder.js';
 import { askText, askConfirm } from '../dialog.js';
+import { t as T, plural as P } from '../i18n.js';
 import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel, weighted } from './sessionView.js';
 import { DAYS, isoDate, parseDate, mondayOf, plannedOn, buildSchedule, worse, analyzePlan, emptyPlan, emptyWorkout, exampleData, migrateV1, volumeStatus, OPTIMAL_WEEKLY, LETTERS, WORKOUT_COLORS } from './analysis.js';
 
@@ -144,7 +145,7 @@ export function setGuest(on) {
   if (guest === on && (!on || store.plans.length)) return;
   guest = on;
   if (on && !store.plans.length) {
-    const w = emptyWorkout('Trening A'), p = emptyPlan('Mój plan', [w.id]);
+    const w = emptyWorkout(T('Trening A')), p = emptyPlan(T('Mój plan'), [w.id]);
     store = { plans: [p], workouts: [w], sessions: store.sessions ?? [], active: [], currentId: p.id };
     focusId = null;
   }
@@ -286,24 +287,24 @@ function renderSchedule(p) {
   const sch = analysis.schedule;
   const inPlan = p.variants.filter((id) => workout(id));
   const cell = (id) => id
-    ? `<button class="cal-cell on${focusId === id ? ' focused' : ''}" data-id="${id}" style="--c:${color(id)}" title="${esc(workout(id).name)} – kliknij, aby zmienić na następny trening">${letter(id)}</button>`
+    ? `<button class="cal-cell on${focusId === id ? ' focused' : ''}" data-id="${id}" style="--c:${color(id)}" title="${esc(workout(id).name)} – ${T('kliknij, aby zmienić na następny trening')}">${letter(id)}</button>`
     : '<span class="cal-cell"></span>';
   // informacja o kolejności: przy ręcznej – ile razy który wariant w cyklu
   const order = sch.custom
-    ? `kolejność ustawiona ręcznie (${inPlan.map((id, i) => `${letter(id)} ${sch.counts[i]}×`).join(', ')}${sch.weeks > 1 ? ' w cyklu' : ' w tygodniu'}) <button class="link small" id="sch-order-auto">↺ kolejność automatyczna</button>`
-    : `każdy wariant ${sch.perVariant}× ${sch.weeks > 1 ? 'w cyklu' : 'w tygodniu'}`;
+    ? `${T('kolejność ustawiona ręcznie')} (${inPlan.map((id, i) => `${letter(id)} ${sch.counts[i]}×`).join(', ')}${sch.weeks > 1 ? ` ${T('w cyklu')}` : ` ${T('w tygodniu')}`}) <button class="link small" id="sch-order-auto">${T('↺ kolejność automatyczna')}</button>`
+    : `${T('każdy wariant')} ${sch.perVariant}× ${sch.weeks > 1 ? T('w cyklu') : T('w tygodniu')}`;
   ui.schedule.innerHTML = `
     <div class="sch-row">
-      <span>Treningów w tygodniu</span>
-      <div class="stepper"><button data-d="-1" title="Mniej">−</button><b>${sch.n}</b><button data-d="1" title="Więcej">+</button></div>
+      <span>${T('Treningów w tygodniu')}</span>
+      <div class="stepper"><button data-d="-1" title="${T('Mniej')}">−</button><b>${sch.n}</b><button data-d="1" title="${T('Więcej')}">+</button></div>
     </div>
     <div class="cal">
-      <span></span>${DAYS.map((d, i) => `<button class="cal-day${sch.dayIdx.includes(i) ? ' train' : ''}" data-day="${d.id}" title="Kliknij, aby ręcznie włączyć/wyłączyć ten dzień">${d.short}</button>`).join('')}
-      ${sch.calendar.map((week, w) => `<span class="cal-week">${sch.weeks > 1 ? `Tydz. ${w + 1}` : 'Tydzień'}</span>${week.map((id, d) => cell(id).replace('<button ', `<button data-w="${w}" data-d="${d}" `)).join('')}`).join('')}
+      <span></span>${DAYS.map((d, i) => `<button class="cal-day${sch.dayIdx.includes(i) ? ' train' : ''}" data-day="${d.id}" title="${T('Kliknij, aby ręcznie włączyć/wyłączyć ten dzień')}">${T(d.short)}</button>`).join('')}
+      ${sch.calendar.map((week, w) => `<span class="cal-week">${sch.weeks > 1 ? `${T('Tydz.')} ${w + 1}` : T('Tydzień')}</span>${week.map((id, d) => cell(id).replace('<button ', `<button data-w="${w}" data-d="${d}" `)).join('')}`).join('')}
     </div>
     <div class="sch-info">${inPlan.length
-      ? `${sch.weeks > 1 ? `Cykl ${sch.weeks} tyg. – ` : ''}${order} · dni ${sch.auto ? 'dobrane automatycznie' : 'wybrane ręcznie <button class="link small" id="sch-auto">↺ dobierz automatycznie</button>'}`
-      : 'Zaznacz poniżej treningi, które mają wejść do planu.'}</div>`;
+      ? `${sch.weeks > 1 ? `${T('Cykl {n} tyg.', { n: sch.weeks })} – ` : ''}${order} · ${sch.auto ? T('dni dobrane automatycznie') : `${T('dni wybrane ręcznie')} <button class="link small" id="sch-auto">${T('↺ dobierz automatycznie')}</button>`}`
+      : T('Zaznacz poniżej treningi, które mają wejść do planu.')}</div>`;
   ui.schedule.querySelectorAll('.stepper button').forEach((b) => (b.onclick = () => {
     p.sessions = Math.min(7, Math.max(1, sch.n + +b.dataset.d));
     p.days = null; p.order = null;  // zmiana liczby treningów = nowy dobór dni i kolejności
@@ -343,12 +344,12 @@ function renderWorkouts(p) {
     const total = setsOf(w);
     card.innerHTML = `
       <div class="day-head">
-        <label class="switch" title="${on ? 'W planie – kliknij, aby wyłączyć' : 'Poza planem – kliknij, aby dodać do planu'}"><input type="checkbox" ${on ? 'checked' : ''}><span></span></label>
+        <label class="switch" title="${on ? T('W planie – kliknij, aby wyłączyć') : T('Poza planem – kliknij, aby dodać do planu')}"><input type="checkbox" ${on ? 'checked' : ''}><span></span></label>
         ${badge(w.id)}
         <button class="day-name">${esc(w.name)}</button>
-        <span class="day-meta">${w.items.length ? `${w.items.length} ćw. · ${total} serii` : 'pusty'}</span>
-        <button class="icon w-rename" title="Zmień nazwę">✎</button>
-        <button class="icon w-del" title="Usuń trening">🗑</button>
+        <span class="day-meta">${w.items.length ? `${w.items.length} ${T('ćw.')} · ${total} ${P(total, ['seria', 'serie', 'serii'], ['set', 'sets'])}` : T('pusty')}</span>
+        <button class="icon w-rename" title="${T('Zmień nazwę')}">✎</button>
+        <button class="icon w-del" title="${T('Usuń trening')}">🗑</button>
       </div>
       <div class="day-items"></div>`;
     card.querySelector('input').onchange = (e) => {
@@ -359,47 +360,47 @@ function renderWorkouts(p) {
     card.querySelector('.switch').addEventListener('click', (e) => e.stopPropagation());
     card.querySelector('.w-rename').onclick = async (e) => {
       e.stopPropagation();
-      const name = await askText('Nazwa treningu', w.name);
+      const name = await askText(T('Nazwa treningu'), w.name);
       if (name) { w.name = name; render(); }
     };
     card.querySelector('.w-del').onclick = async (e) => {
       e.stopPropagation();
-      if (!await askConfirm(`Usunąć trening „${w.name}”?`, 'Zniknie ze wszystkich planów. Zapisane treningi w kalendarzu zostaną.')) return;
+      if (!await askConfirm(T('Usunąć trening „{name}”?', { name: w.name }), T('Zniknie ze wszystkich planów. Zapisane treningi w kalendarzu zostaną.'))) return;
       store.workouts = store.workouts.filter((x) => x !== w);
       for (const pl of store.plans) { if (pl.variants.includes(w.id)) pl.order = null; pl.variants = pl.variants.filter((id) => id !== w.id); }
       render();
     };
-    card.title = selected ? `Wybierz „${w.name}” – potem „Dodaj do”` : `Pokaż na modelu mięśnie z treningu „${w.name}”`;
+    card.title = selected ? T('Wybierz „{name}” – potem „Dodaj do”', { name: w.name }) : T('Pokaż na modelu mięśnie z treningu „{name}”', { name: w.name });
     card.onclick = () => toggleFocus(w.id);
     const list = card.querySelector('.day-items');
     w.items.forEach((it, idx) => {
       const ex = CATALOG_BY_ID[it.exId];
       if (!ex) return;
       const key = `${w.id}:${ex.id}`, open = editKey === key, r = amountRange(ex);
-      const unit = isTime(ex) ? 's' : ex.repsLabel ?? 'powt.';
+      const unit = isTime(ex) ? 's' : T(ex.repsLabel ?? 'powt.');
       const row = document.createElement('div');
       row.className = 'item' + (selected?.ex === ex ? ' selected' : '') + (open ? ' open' : '');
       row.dataset.ex = ex.id;
       // szybkie wartości ilości na serię (sekundy / kroki / powtórzenia)
       const quick = (isTime(ex) ? [20, 30, 45, 60, 90] : ex.repsLabel ? [10, 15, 20, 30] : [5, 8, 10, 12, 15, 20]).filter((v) => v >= r.min && v <= r.max);
       row.innerHTML = `
-        <div class="item-row" title="${open ? 'Zwiń' : 'Pokaż ćwiczenie i ustaw serie'}">
-          <span class="drag" title="Przeciągnij, aby zmienić kolejność" aria-label="Zmień kolejność">⋮⋮</span>
+        <div class="item-row" title="${open ? T('Zwiń') : T('Pokaż ćwiczenie i ustaw serie')}">
+          <span class="drag" title="${T('Przeciągnij, aby zmienić kolejność')}" aria-label="${T('Zmień kolejność')}">⋮⋮</span>
           <span class="item-name">${esc(ex.name)}</span>
           <span class="item-sum">${it.sets} × ${it.reps} ${unit}</span>
           <span class="item-chev">${open ? '▴' : '▾'}</span>
         </div>
         ${open ? `<div class="item-edit">
-          <div class="ie-row"><span class="ie-lbl">Serie</span>
-            <button class="ie-step" data-f="sets" data-d="-1" ${it.sets <= 1 ? 'disabled' : ''} aria-label="Mniej serii">−</button>
+          <div class="ie-row"><span class="ie-lbl">${T('Serie')}</span>
+            <button class="ie-step" data-f="sets" data-d="-1" ${it.sets <= 1 ? 'disabled' : ''} aria-label="${T('Mniej serii')}">−</button>
             <b class="ie-val" data-f="sets">${it.sets}</b>
-            <button class="ie-step" data-f="sets" data-d="1" ${it.sets >= 10 ? 'disabled' : ''} aria-label="Więcej serii">+</button></div>
-          <div class="ie-row"><span class="ie-lbl">${isTime(ex) ? 'Sekundy' : ex.repsLabel ? ex.repsLabel[0].toUpperCase() + ex.repsLabel.slice(1) : 'Powtórzenia'}</span>
-            <button class="ie-step" data-f="reps" data-d="-${r.step}" ${it.reps <= r.min ? 'disabled' : ''} aria-label="Mniej">−</button>
+            <button class="ie-step" data-f="sets" data-d="1" ${it.sets >= 10 ? 'disabled' : ''} aria-label="${T('Więcej serii')}">+</button></div>
+          <div class="ie-row"><span class="ie-lbl">${isTime(ex) ? T('Sekundy') : ex.repsLabel ? ex.repsLabel[0].toUpperCase() + ex.repsLabel.slice(1) : T('Powtórzenia')}</span>
+            <button class="ie-step" data-f="reps" data-d="-${r.step}" ${it.reps <= r.min ? 'disabled' : ''} aria-label="${T('Mniej')}">−</button>
             <b class="ie-val" data-f="reps">${it.reps}</b>
-            <button class="ie-step" data-f="reps" data-d="${r.step}" ${it.reps >= r.max ? 'disabled' : ''} aria-label="Więcej">+</button></div>
+            <button class="ie-step" data-f="reps" data-d="${r.step}" ${it.reps >= r.max ? 'disabled' : ''} aria-label="${T('Więcej')}">+</button></div>
           <div class="ie-chips">${quick.map((v) => `<button class="chip ie-q${v === it.reps ? ' on' : ''}" data-v="${v}">${v}${isTime(ex) ? ' s' : ''}</button>`).join('')}</div>
-          <div class="ie-foot"><button class="link small ie-del">Usuń z treningu</button></div>
+          <div class="ie-foot"><button class="link small ie-del">${T('Usuń z treningu')}</button></div>
         </div>` : ''}`;
       row.querySelector('.item-row').onclick = (e) => {
         e.stopPropagation();
@@ -423,19 +424,19 @@ function renderWorkouts(p) {
     sortable(list, { item: '.item', handle: '.drag', onMove: (from, to) => { const [m] = w.items.splice(from, 1); w.items.splice(to, 0, m); render(); } });
     const add = document.createElement('button');
     add.className = 'add-ex';
-    add.textContent = '+ Dodaj ćwiczenie';
+    add.textContent = T('+ Dodaj ćwiczenie');
     add.onclick = (e) => { e.stopPropagation(); openBrowse(w.id); };
     list.appendChild(add);
     ui.days.appendChild(card);
   }
-  if (!store.workouts.length) ui.days.innerHTML = '<div class="muted small">Brak treningów. Utwórz pierwszy: „+ Nowy trening”.</div>';
+  if (!store.workouts.length) ui.days.innerHTML = `<div class="muted small">${T('Brak treningów. Utwórz pierwszy: „+ Nowy trening”.')}</div>`;
 }
 
 function renderAnalysis(p) {
   const a = analysis;
   ui.focus.innerHTML = focusId
-    ? `Pokazuję: ${badge(focusId)} <b>${esc(workout(focusId).name)}</b> <button id="focus-week" class="link">pokaż cały tydzień</button>`
-    : `Pokazuję: <b>cały tydzień</b>${analysis.schedule.weeks > 1 ? ' (średnio w cyklu)' : ''} <span class="muted">– kliknij trening, aby zobaczyć jego mięśnie</span>`;
+    ? `${T('Pokazuję:')} ${badge(focusId)} <b>${esc(workout(focusId).name)}</b> <button id="focus-week" class="link">${T('pokaż cały tydzień')}</button>`
+    : `${T('Pokazuję:')} <b>${T('cały tydzień')}</b>${analysis.schedule.weeks > 1 ? ` ${T('(średnio w cyklu)')}` : ''} <span class="muted">– ${T('kliknij trening, aby zobaczyć jego mięśnie')}</span>`;
   ui.focus.querySelector('#focus-week')?.addEventListener('click', () => { focusId = null; if (!ui.panel.hidden) closePanel(); else render(); });
 
   // Wybrany trening: liczymy tylko ten jeden trening (serie w jednej sesji), a nie cały tydzień
@@ -444,16 +445,16 @@ function renderAnalysis(p) {
   const pct = Math.round((worked / MUSCLES.length) * 100);
   ui.score.innerHTML = per
     ? `<div class="score-ring" style="--p:${pct}"><span>${pct}%</span></div>
-    <div><b>${worked} z ${MUSCLES.length}</b> mięśni pracuje w tym treningu<br>
-    <span class="muted">${MUSCLES.filter((m) => per[m.id] >= 3).length} dostaje solidną dawkę (≥ 3 serie)</span></div>`
+    <div><b>${worked} ${T('z')} ${MUSCLES.length}</b> ${T('mięśni pracuje w tym treningu')}<br>
+    <span class="muted">${MUSCLES.filter((m) => per[m.id] >= 3).length} ${T('dostaje solidną dawkę (≥ 3 serie)')}</span></div>`
     : `<div class="score-ring" style="--p:${pct}"><span>${pct}%</span></div>
-    <div><b>${a.trained} z ${MUSCLES.length}</b> mięśni dostaje bodziec (≥ 3 serie/tydz.)<br>
-    <span class="muted">${a.optimal} w zakresie optymalnym (8–20 serii)</span></div>`;
+    <div><b>${a.trained} ${T('z')} ${MUSCLES.length}</b> ${T('mięśni dostaje bodziec (≥ 3 serie/tydz.)')}<br>
+    <span class="muted">${a.optimal} ${T('w zakresie optymalnym (8–20 serii)')}</span></div>`;
 
   // partie: tydzień (strefa 8–20 serii) albo jeden trening (strefa 2–6 serii w sesji)
   const SESSION_MAX = 8;
-  const sessionStatus = (x) => (x < 1 ? { id: 'low', label: 'prawie nic' } : x < 2 ? { id: 'min', label: 'lekko' }
-    : x <= 6 ? { id: 'ok', label: 'solidnie' } : { id: 'high', label: 'bardzo dużo' });
+  const sessionStatus = (x) => (x < 1 ? { id: 'low', label: T('prawie nic') } : x < 2 ? { id: 'min', label: T('lekko') }
+    : x <= 6 ? { id: 'ok', label: T('solidnie') } : { id: 'high', label: T('bardzo dużo') });
   const groups = per
     ? a.groups.map((g) => {
         const sets = g.members.reduce((t, id) => t + per[id], 0) / g.members.length;
@@ -463,35 +464,35 @@ function renderAnalysis(p) {
       })
     : a.groups;
   document.getElementById('groups-title').innerHTML = per
-    ? 'Partie w tym treningu <span class="muted small">(efektywne serie)</span>'
-    : 'Tygodniowa objętość wg partii <span class="muted small">(efektywne serie)</span>';
+    ? `${T('Partie w tym treningu')} <span class="muted small">${T('(efektywne serie)')}</span>`
+    : `${T('Tygodniowa objętość wg partii')} <span class="muted small">${T('(efektywne serie)')}</span>`;
   ui.groups.innerHTML = groups.map((g) => {
     const w = Math.min(100, (g.sets / (per ? SESSION_MAX : OPTIMAL_WEEKLY)) * 100);
     return `<div class="g-row">
-      <span class="g-name">${g.group}</span>
+      <span class="g-name">${T(g.group)}</span>
       <div class="g-bar"><div class="g-zone"${per ? ' style="left:25%;width:50%"' : ''}></div><div class="g-fill" style="width:${w}%;background:${cssVolumeColor(per ? g.sets * 2.5 : g.sets)}"></div></div>
       <span class="g-val">${g.sets.toFixed(1)}</span>
       <span class="g-status ${g.status.id}">${g.status.label}</span>
       ${g.status.id !== g.avg.id
-        ? `<span class="g-weak">najsłabiej: ${MUSCLE_BY_ID[g.weak.id].name} – ${g.weak.sets.toFixed(1)}</span>` : ''}
+        ? `<span class="g-weak">${T('najsłabiej:')} ${MUSCLE_BY_ID[g.weak.id].name} – ${g.weak.sets.toFixed(1)}</span>` : ''}
     </div>`;
   }).join('');
 
   ui.warnings.innerHTML = a.warnings.length ? a.warnings.map((w, i) => `<div class="warn ${w.level}">${w.level === 'warn' ? '⚠' : w.level === 'ok' ? '✓' : 'ℹ'} ${w.text}
       ${w.fix?.length ? `<div class="fixes">${w.fix.map((f, j) => `<button class="fix" data-w="${i}" data-f="${j}">${fixLabel(f)}</button>`).join('')}</div>` : ''}</div>`).join('')
-    : '<div class="warn info">ℹ Brak poważnych uwag. Sprawdź partie oznaczone jako „za mało” i rekomendacje poniżej.</div>';
+    : `<div class="warn info">${T('ℹ Brak poważnych uwag. Sprawdź partie oznaczone jako „za mało” i rekomendacje poniżej.')}</div>`;
   ui.warnings.querySelectorAll('.fix').forEach((b) => (b.onclick = () => applyFix(a.warnings[+b.dataset.w].fix[+b.dataset.f], p)));
 
   ui.recs.innerHTML = a.recommendations.length
     ? a.recommendations.map((r, i) => {
         const ex = CATALOG_BY_ID[r.exId];
         return `<div class="rec">
-          <div><button class="link rec-name" data-i="${i}" title="Zobacz ćwiczenie">${ex.name}</button> <span class="muted">· ${ex.equipment}</span><br>
-          <small>${r.tier === 'opt' ? 'Do optimum (8+ serii/tydz.)' : 'Uzupełnia'}: ${r.fixes.map((id) => MUSCLE_BY_ID[id].name).join(', ')}</small></div>
-          ${r.workout ? `<button class="rec-add" data-i="${i}" title="Dodaj do: ${esc(workout(r.workout).name)}">+ ${badge(r.workout)}</button>` : ''}
+          <div><button class="link rec-name" data-i="${i}" title="${T('Zobacz ćwiczenie')}">${ex.name}</button> <span class="muted">· ${T(ex.equipment)}</span><br>
+          <small>${r.tier === 'opt' ? T('Do optimum (8+ serii/tydz.)') : T('Uzupełnia')}: ${r.fixes.map((id) => MUSCLE_BY_ID[id].name).join(', ')}</small></div>
+          ${r.workout ? `<button class="rec-add" data-i="${i}" title="${T('Dodaj do:')} ${esc(workout(r.workout).name)}">+ ${badge(r.workout)}</button>` : ''}
         </div>`;
       }).join('')
-    : '<div class="muted">Brak – wszystkie mięśnie są w zakresie optymalnym (8+ serii tygodniowo).</div>';
+    : `<div class="muted">${T('Brak – wszystkie mięśnie są w zakresie optymalnym (8+ serii tygodniowo).')}</div>`;
   ui.recs.querySelectorAll('.rec-name').forEach((b) => (b.onclick = () => {
     const r = a.recommendations[+b.dataset.i];
     if (r.workout) focusId = r.workout;
@@ -504,14 +505,13 @@ function renderAnalysis(p) {
 }
 
 // ---------- Propozycje do uwag (analysis.js: fix) – jedno kliknięcie naprawia uwagę ----------
-const plural = (n, one, few, many) => (n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many);
 function fixLabel(f) {
   if (f.kind === 'add') return `+ ${esc(CATALOG_BY_ID[f.exId].name)} → ${badge(f.workout)}`;
-  if (f.kind === 'sessions') return `Ustaw ${f.value} ${plural(f.value, 'trening', 'treningi', 'treningów')} w tygodniu`;
-  if (f.kind === 'autoDays') return '↺ Dobierz dni z przerwami';
+  if (f.kind === 'sessions') return T('Ustaw {n} {w} w tygodniu', { n: f.value, w: P(f.value, ['trening', 'treningi', 'treningów'], ['workout', 'workouts']) });
+  if (f.kind === 'autoDays') return T('↺ Dobierz dni z przerwami');
   if (f.kind === 'sets') return `− ${esc(f.label)}`;
-  if (f.kind === 'browse') return '+ Dodaj ćwiczenia';
-  if (f.kind === 'newWorkout') return '+ Nowy trening';
+  if (f.kind === 'browse') return T('+ Dodaj ćwiczenia');
+  if (f.kind === 'newWorkout') return T('+ Nowy trening');
   return '';
 }
 function applyFix(f, p) {
@@ -526,8 +526,8 @@ function applyFix(f, p) {
 }
 
 // ---------- Panel: lista ćwiczeń ----------
-const listTitle = () => (browseMuscle ? `Ćwiczenia na: ${MUSCLE_BY_ID[browseMuscle].name}` : browseSession ? `Dodaj do treningu – ${dateLabel(browseSession.date)}`
-  : `Dodaj ćwiczenie – ${workout(browseId).name}`);
+const listTitle = () => (browseMuscle ? `${T('Ćwiczenia na:')} ${MUSCLE_BY_ID[browseMuscle].name}` : browseSession ? `${T('Dodaj do treningu')} – ${dateLabel(browseSession.date)}`
+  : `${T('Dodaj ćwiczenie')} – ${workout(browseId).name}`);
 function openBrowseSession(ses) {
   browseMuscle = null; browseId = null; browseSession = ses;
   deselect();
@@ -567,7 +567,7 @@ function openBrowse(id) {
   ui.panel.hidden = false;
   ui.browse.hidden = false;
   ui.detail.hidden = true;
-  ui.panelTitle.textContent = `Dodaj ćwiczenie – ${workout(id).name}`;
+  ui.panelTitle.textContent = `${T('Dodaj ćwiczenie')} – ${workout(id).name}`;
   flyCamera(...PLAN_CAMERA);
   render();
   ui.search.focus();
@@ -589,7 +589,7 @@ function closePanel() {
   render();
 }
 
-ui.cats.innerHTML = ['Wszystkie', ...CATEGORIES].map((c) => `<button class="chip" data-c="${c}">${c}</button>`).join('');
+ui.cats.innerHTML = ['Wszystkie', ...CATEGORIES].map((c) => `<button class="chip" data-c="${c}">${T(c)}</button>`).join('');
 ui.cats.querySelectorAll('button').forEach((b) => (b.onclick = () => { browseCat = b.dataset.c === 'Wszystkie' ? null : b.dataset.c; renderList(); }));
 ui.search.oninput = renderList;
 ui.panelClose.onclick = () => (phone() && selected?.from === 'plan' ? closeSheet() : closePanel());
@@ -611,14 +611,14 @@ function renderList() {
     return `<div class="pick${here ? ' present' : ''}" data-id="${ex.id}" tabindex="0">
       <div class="pick-body">
         <div class="pick-head"><b>${ex.name}</b></div>
-        <div class="pick-meta">${browseMuscle ? `<span class="mrole" style="--c:${cssColor(mw(ex) * 0.9)}">${mw(ex) >= 0.75 ? 'główny' : mw(ex) >= 0.5 ? 'pomocniczy' : 'lekko'}</span> ` : ''}${ex.category} · ${ex.equipment}${helps ? ` <span class="helps">uzupełnia ${helps} ${helps === 1 ? 'brak' : 'braki'}</span>` : ''}</div><div class="mtags">${tags}</div>
+        <div class="pick-meta">${browseMuscle ? `<span class="mrole" style="--c:${cssColor(mw(ex) * 0.9)}">${mw(ex) >= 0.75 ? T('główny') : mw(ex) >= 0.5 ? T('pomocniczy') : T('lekko')}</span> ` : ''}${T(ex.category)} · ${T(ex.equipment)}${helps ? ` <span class="helps">${T('uzupełnia')} ${helps} ${P(helps, ['brak', 'braki', 'braków'], ['gap', 'gaps'])}</span>` : ''}</div><div class="mtags">${tags}</div>
       </div>
-      ${here ? `<span class="present-tag">już w tym treningu${browseSession ? '' : `<br>${fmtSets(ex, here)}`}</span>`
-        : browseSession ? `<button class="quick-add" title="Dodaj do treningu z dnia ${dateLabel(browseSession.date)} (3 serie)">+</button>`
+      ${here ? `<span class="present-tag">${T('już w tym treningu')}${browseSession ? '' : `<br>${fmtSets(ex, here)}`}</span>`
+        : browseSession ? `<button class="quick-add" title="${T('Dodaj do treningu z dnia {d} (3 serie)', { d: dateLabel(browseSession.date) })}">+</button>`
         : !browseId ? ''
-        : `<button class="quick-add" title="Dodaj od razu do: ${esc(workout(browseId).name)} (${fmtSets(ex, { sets: 3, reps: defaultAmount(ex) })})">+</button>`}
+        : `<button class="quick-add" title="${T('Dodaj od razu do:')} ${esc(workout(browseId).name)} (${fmtSets(ex, { sets: 3, reps: defaultAmount(ex) })})">+</button>`}
     </div>`;
-  }).join('') || '<div class="muted">Brak ćwiczeń pasujących do wyszukiwania.</div>';
+  }).join('') || `<div class="muted">${T('Brak ćwiczeń pasujących do wyszukiwania.')}</div>`;
   ui.list.querySelectorAll('.pick').forEach((el) => {
     const ex = CATALOG_BY_ID[el.dataset.id];
     el.onclick = () => selectExercise(ex, 'list');
@@ -673,7 +673,7 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
   // (np. przy nogach na figurze) – przyklejony pasek zamienników + figura = porównywanie bez przewijania
   const browsing = (alts && alts !== true) || keepSec, keepScroll = browsing ? ui.detail.scrollTop : null;
   showSection(browsing ? ui.detail.dataset.sec || 'info' : 'info');
-  ui.panelTitle.textContent = from === 'list' ? listTitle() : phone() ? ex.name : 'Ćwiczenie';
+  ui.panelTitle.textContent = from === 'list' ? listTitle() : phone() ? ex.name : T('Ćwiczenie');
   ui.pbName.textContent = ex.name;
   controls.autoRotate = !anim; // bez animacji model się obraca, żeby było widać też mięśnie z tyłu
   if (anim) (t !== null ? jumpCamera : flyCamera)(...cameraFor(anim));
@@ -715,27 +715,27 @@ function renderDetailTop() {
     const trialP = p.variants.includes(focusId) ? p : { ...p, variants: [...p.variants, focusId] };
     const after = analyzePlan(trialP, trialW);
     impact = after.trained > analysis.trained
-      ? `Po dodaniu: <b>${analysis.trained} → ${after.trained}</b> mięśni z wystarczającym bodźcem.`
-      : helpsOf(ex).length ? 'Wzmocni słabiej trenowane partie.' : 'Te mięśnie już są trenowane w planie.';
+      ? `${T('Po dodaniu:')} <b>${analysis.trained} → ${after.trained}</b> ${T('mięśni z wystarczającym bodźcem.')}`
+      : helpsOf(ex).length ? T('Wzmocni słabiej trenowane partie.') : T('Te mięśnie już są trenowane w planie.');
   }
   ui.dTop.innerHTML = `
-    ${from === 'list' ? '<button class="link back">← wróć do listy</button>' : ''}
+    ${from === 'list' ? `<button class="link back">${T('← wróć do listy')}</button>` : ''}
     <div class="d-title"><h2>${esc(ex.name)}</h2>
-      <div class="muted small">${ex.category} · ${ex.equipment}${selected.anim ? '' : ' · bez animacji – model pokazuje mapę mięśni'}</div></div>
-    <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ Zamienniki <span class="muted">– te same mięśnie</span></button>
+      <div class="muted small">${T(ex.category)} · ${T(ex.equipment)}${selected.anim ? '' : ` · ${T('bez animacji – model pokazuje mapę mięśni')}`}</div></div>
+    <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ ${T('Zamienniki')} <span class="muted">– ${T('te same mięśnie')}</span></button>
     <div class="d-add">
       ${focusId
         ? inWorkout(ex.id, focusId)
-          ? `<div class="d-impact">✓ Już jest w: <b>${esc(workout(focusId).name)}</b> (${fmtSets(ex, inWorkout(ex.id, focusId))}). Chcesz więcej pracy? Zwiększ liczbę serii.</div>`
-          : `<button class="d-add-btn">+ Dodaj do: ${esc(workout(focusId).name)}</button><div class="d-impact">${impact}</div>`
-        : '<div class="d-impact">Aby dodać, kliknij trening w planie.</div>'}
-      ${inPlan.length ? `<div class="d-impact muted">Już w treningach: ${inPlan.join(', ')}</div>` : ''}
+          ? `<div class="d-impact">✓ ${T('Już jest w:')} <b>${esc(workout(focusId).name)}</b> (${fmtSets(ex, inWorkout(ex.id, focusId))}). ${T('Chcesz więcej pracy? Zwiększ liczbę serii.')}</div>`
+          : `<button class="d-add-btn">+ ${T('Dodaj do:')} ${esc(workout(focusId).name)}</button><div class="d-impact">${impact}</div>`
+        : `<div class="d-impact">${T('Aby dodać, kliknij trening w planie.')}</div>`}
+      ${inPlan.length ? `<div class="d-impact muted">${T('Już w treningach:')} ${inPlan.join(', ')}</div>` : ''}
     </div>`;
   // telefon: dodawanie na stałym pasku na dole (zamiast powtarzać je nad każdą sekcją)
   const here = focusId && inWorkout(ex.id, focusId);
   ui.exAction.innerHTML = !focusId ? ''
-    : here ? `<div class="ex-done">✓ W treningu <b>${esc(workout(focusId).name)}</b> · ${fmtSets(ex, here)}</div>`
-    : `<div class="ex-impact">${impact}</div><button class="d-add-btn">+ Dodaj do: ${esc(workout(focusId).name)}</button>`;
+    : here ? `<div class="ex-done">✓ ${T('W treningu')} <b>${esc(workout(focusId).name)}</b> · ${fmtSets(ex, here)}</div>`
+    : `<div class="ex-impact">${impact}</div><button class="d-add-btn">+ ${T('Dodaj do:')} ${esc(workout(focusId).name)}</button>`;
   ui.dInfo.innerHTML = `<p class="d-text">${ex.how}</p><p class="d-tip">💡 ${ex.tip}</p>`;
   renderAlternatives();
   ui.dTop.querySelector('.back')?.addEventListener('click', backToList);
@@ -750,7 +750,7 @@ function renderDetailTop() {
 function replaceTarget(ex) {
   const ses = view === 'calendar' ? openSession() : null;
   const sit = ses?.items.find((it) => it.exId === ex.id);
-  if (sit) return { kind: 'session', ses, it: sit, label: 'ten trening', has: (id) => ses.items.some((x) => x.exId === id) };
+  if (sit) return { kind: 'session', ses, it: sit, label: T('ten trening'), has: (id) => ses.items.some((x) => x.exId === id) };
   const fid = [selected?.wid, view === 'plan' ? addTarget() : null].find((id) => id && inWorkout(ex.id, id)), wit = fid && inWorkout(ex.id, fid);
   if (wit) return { kind: 'workout', it: wit, label: workout(fid).name, has: (id) => !!inWorkout(id, fid) };
   return null;
@@ -778,26 +778,26 @@ function muscleDiff(a, b) {
 function renderAlternatives() {
   ui.dAlts.hidden = !altsOpen;
   if (!altsOpen) { ui.dAlts.innerHTML = ''; return; }
-  const base = altBase ?? selected.ex, cur = selected.ex, t = replaceTarget(base);
+  const base = altBase ?? selected.ex, cur = selected.ex, tg = replaceTarget(base);
   const alts = alternatives(base), list = [{ ex: base, sim: 1 }, ...alts], at = Math.max(0, list.findIndex((x) => x.ex === cur));
   const curAlt = list[at];
   const diff = cur !== base ? muscleDiff(base, cur) : null;
   ui.dAlts.innerHTML = alts.length ? `
     <div class="alt-nav">
-      <button class="alt-arrow" data-d="-1" ${at === 0 ? 'disabled' : ''} aria-label="Poprzednie">‹</button>
+      <button class="alt-arrow" data-d="-1" ${at === 0 ? 'disabled' : ''} aria-label="${T('Poprzednie')}">‹</button>
       <div class="alt-strip">${list.map(({ ex: a }, k) => `<button class="alt-chip${a === cur ? ' cur' : ''}${k === 0 ? ' base' : ''}" data-id="${a.id}">
-        <b>${esc(a.name)}</b><span>${k === 0 ? 'obecne' : esc(a.equipment)}</span></button>`).join('')}</div>
-      <button class="alt-arrow" data-d="1" ${at === list.length - 1 ? 'disabled' : ''} aria-label="Następne">›</button>
+        <b>${esc(a.name)}</b><span>${k === 0 ? T('obecne') : esc(T(a.equipment))}</span></button>`).join('')}</div>
+      <button class="alt-arrow" data-d="1" ${at === list.length - 1 ? 'disabled' : ''} aria-label="${T('Następne')}">›</button>
     </div>
     <div class="alt-cmp">${cur === base
-      ? `<span class="muted small">Przesuń pasek albo stuknij ›, żeby zobaczyć zamienniki na modelu (${alts.length}).</span>`
-      : `<div class="alt-cmp-txt"><span class="muted small">${curAlt.sim >= 0.85 ? 'Prawie te same mięśnie' : 'Podobne mięśnie'}${cur.equipment !== base.equipment ? ` · <span class="alt-eq">inny sprzęt: ${esc(cur.equipment)}</span>` : ''}</span>
-          ${diff.more.length ? `<span class="alt-more">▲ więcej: ${diff.more.join(', ')}</span>` : ''}
-          ${diff.less.length ? `<span class="alt-less">▼ mniej: ${diff.less.join(', ')}</span>` : ''}
-          ${!diff.more.length && !diff.less.length ? '<span class="small">praktycznie te same proporcje pracy mięśni</span>' : ''}</div>
-        ${t ? t.has(cur.id) ? '<span class="muted small">już jest w treningu</span>' : `<button class="alt-swap" title="Podmień ${esc(base.name)} na to ćwiczenie ${t.kind === 'session' ? '(tylko w tym dniu)' : `w treningu ${esc(t.label)}`}">Zamień</button>` : ''}`}
+      ? `<span class="muted small">${T('Przesuń pasek albo stuknij ›, żeby zobaczyć zamienniki na modelu ({n}).', { n: alts.length })}</span>`
+      : `<div class="alt-cmp-txt"><span class="muted small">${curAlt.sim >= 0.85 ? T('Prawie te same mięśnie') : T('Podobne mięśnie')}${cur.equipment !== base.equipment ? ` · <span class="alt-eq">${T('inny sprzęt:')} ${esc(T(cur.equipment))}</span>` : ''}</span>
+          ${diff.more.length ? `<span class="alt-more">▲ ${T('więcej:')} ${diff.more.map(T).join(', ')}</span>` : ''}
+          ${diff.less.length ? `<span class="alt-less">▼ ${T('mniej:')} ${diff.less.map(T).join(', ')}</span>` : ''}
+          ${!diff.more.length && !diff.less.length ? `<span class="small">${T('praktycznie te same proporcje pracy mięśni')}</span>` : ''}</div>
+        ${tg ? tg.has(cur.id) ? `<span class="muted small">${T('już jest w treningu')}</span>` : `<button class="alt-swap" title="${tg.kind === 'session' ? T('Podmień {a} na to ćwiczenie (tylko w tym dniu)', { a: esc(base.name) }) : T('Podmień {a} na to ćwiczenie w treningu {w}', { a: esc(base.name), w: esc(tg.label) })}">${T('Zamień')}</button>` : ''}`}
     </div>`
-    : '<div class="muted small">Brak ćwiczeń o podobnym działaniu w katalogu.</div>';
+    : `<div class="muted small">${T('Brak ćwiczeń o podobnym działaniu w katalogu.')}</div>`;
   const go = (a) => selectExercise(a, selected.from, a === base ? { alts: true, keepSec: true } : { alts: base });
   ui.dAlts.querySelectorAll('.alt-chip').forEach((b) => { b.onclick = () => go(CATALOG_BY_ID[b.dataset.id]); });
   ui.dAlts.querySelectorAll('.alt-arrow').forEach((b) => { b.onclick = () => { const k = at + +b.dataset.d; if (list[k]) go(list[k].ex); }; });
@@ -813,7 +813,7 @@ function renderLoadSwitch() {
   el.hidden = !ex || loadOf(ex) !== 'body';
   if (el.hidden) { el.innerHTML = ''; return; }
   const on = isWeighted(ex);
-  el.innerHTML = `<div class="ls-row"><button class="ses-load-b${on ? '' : ' on'}" data-w="0">Masa ciała</button><button class="ses-load-b${on ? ' on' : ''}" data-w="1">+ Obciążenie</button></div>
+  el.innerHTML = `<div class="ls-row"><button class="ses-load-b${on ? '' : ' on'}" data-w="0">${T('Masa ciała')}</button><button class="ses-load-b${on ? ' on' : ''}" data-w="1">${T('+ Obciążenie')}</button></div>
     ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))}</div>` : ''}`;
   el.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => { const w = b.dataset.w === '1'; if (w !== isWeighted(ex)) setWeighted(ex, w); }; });
 }
@@ -827,8 +827,8 @@ function renderMuscleSummary() {
   const fixes = helpsOf(ex);
   const chip = (m, cls = '') => `<span class="role-item ${cls}" data-id="${m.id}"><i style="background:${cssColor(anim ? level(m.id) : (ex.muscles[m.id] ?? 0) * 0.9)}"></i>${m.name}</span>`;
   ui.dMuscles.innerHTML = `
-    <div class="label">Pracują najmocniej</div><div class="role-items">${main.map((m) => chip(m)).join('')}</div>
-    ${fixes.length ? `<div class="label" style="margin-top:10px">Uzupełnia braki w Twoim planie</div>
+    <div class="label">${T('Pracują najmocniej')}</div><div class="role-items">${main.map((m) => chip(m)).join('')}</div>
+    ${fixes.length ? `<div class="label" style="margin-top:10px">${T('Uzupełnia braki w Twoim planie')}</div>
       <div class="role-items">${fixes.map((id) => chip(MUSCLE_BY_ID[id], 'fix')).join('')}</div>` : ''}`;
   ui.dMuscles.querySelectorAll('.role-item').forEach((el) => {
     el.onmouseenter = () => (muscleHover = el.dataset.id);
@@ -848,14 +848,14 @@ function renderTechnique() {
   const hasMistakes = anim.mistakes.length > 0;
   ui.dTech.innerHTML = !hasMistakes ? '' : `
     <div class="mistakes-head">
-      <h3>Technika – porównaj</h3>
-      <label class="mini-toggle" title="Pokazuj opis błędu i etykiety przeciążeń na modelu"><input type="checkbox" ${showNotes ? 'checked' : ''}> opisy</label>
+      <h3>${T('Technika – porównaj')}</h3>
+      <label class="mini-toggle" title="${T('Pokazuj opis błędu i etykiety przeciążeń na modelu')}"><input type="checkbox" ${showNotes ? 'checked' : ''}> ${T('opisy')}</label>
     </div>
     <div class="mistakes">
-      <button class="mistake-btn good ${cur ? '' : 'active'}" data-id="">✓ Poprawna technika</button>
+      <button class="mistake-btn good ${cur ? '' : 'active'}" data-id="">✓ ${T('Poprawna technika')}</button>
       ${anim.mistakes.map((m) => `<button class="mistake-btn bad ${cur === m ? 'active' : ''}" data-id="${m.id}">✗ ${m.name}</button>`).join('')}
     </div>
-    ${cur && showNotes ? `<div class="mistake-info"><p>${cur.what}</p><p><b>Dlaczego to problem:</b> ${cur.why}</p><p class="fix"><b>Jak poprawić:</b> ${cur.fix}</p></div>` : ''}`;
+    ${cur && showNotes ? `<div class="mistake-info"><p>${cur.what}</p><p><b>${T('Dlaczego to problem:')}</b> ${cur.why}</p><p class="fix"><b>${T('Jak poprawić:')}</b> ${cur.fix}</p></div>` : ''}`;
   ui.dTech.querySelectorAll('.mistake-btn').forEach((b) => (b.onclick = () => setMistake(anim.mistakes.find((m) => m.id === b.dataset.id) ?? null)));
   ui.dTech.querySelector('.mini-toggle input')?.addEventListener('change', (e) => {
     showNotes = e.target.checked;
@@ -931,7 +931,7 @@ window.addEventListener('keydown', (e) => {
 ui.select.onchange = () => { store.currentId = ui.select.value; focusId = null; render(); };
 ui.newBtn.onclick = async () => {
   if (guestBlock()) return;
-  const name = await askText('Nowy plan', 'Mój plan', { ok: 'Utwórz', text: 'Jak nazwać plan?' });
+  const name = await askText(T('Nowy plan'), T('Mój plan'), { ok: T('Utwórz'), text: T('Jak nazwać plan?') });
   if (!name) return;
   const p = emptyPlan(name);
   store.plans.push(p);
@@ -940,12 +940,12 @@ ui.newBtn.onclick = async () => {
   render();
 };
 ui.renameBtn.onclick = async () => {
-  const name = await askText('Nazwa planu', plan().name);
+  const name = await askText(T('Nazwa planu'), plan().name);
   if (name) { plan().name = name; render(); }
 };
 ui.deleteBtn.onclick = async () => {
   if (guestBlock()) return;
-  if (!await askConfirm(`Usunąć plan „${plan().name}”?`, 'Treningi zostaną – można ich użyć w innych planach.')) return;
+  if (!await askConfirm(T('Usunąć plan „{name}”?', { name: plan().name }), T('Treningi zostaną – można ich użyć w innych planach.'))) return;
   store.plans = store.plans.filter((p) => p.id !== store.currentId);
   store.currentId = store.plans[0]?.id ?? null;
   if (!store.plans.length) userEmptied = true;   // świadome usunięcie ostatniego planu – wolno to wysłać na konto
@@ -953,7 +953,7 @@ ui.deleteBtn.onclick = async () => {
 };
 ui.createBtn.onclick = () => ui.newBtn.onclick();
 ui.workoutNew.onclick = async () => {
-  const name = await askText('Nowy trening', `Trening ${LETTERS[store.workouts.length] ?? ''}`.trim(), { ok: 'Utwórz', text: 'Np. „FBW A”, „Push”, „Nogi”.' });
+  const name = await askText(T('Nowy trening'), `${T('Trening')} ${LETTERS[store.workouts.length] ?? ''}`.trim(), { ok: T('Utwórz'), text: T('Np. „FBW A”, „Push”, „Nogi”.') });
   if (!name) return;
   const w = emptyWorkout(name);
   store.workouts.push(w);
@@ -1004,14 +1004,14 @@ export function frame(dt, time) {
   if (hit && selected && !listHover) {
     const lvl = selected.anim ? player.peakMap()[hit.id] : (selected.ex.muscles[hit.id] ?? 0) * 0.6;
     const r = roleOf(lvl);
-    showTooltip(hit, `W tym ćwiczeniu ${r ? r.one : 'prawie nie pracuje'}`);
+    showTooltip(hit, `${T('W tym ćwiczeniu')} ${r ? r.one : T('prawie nie pracuje')}`);
   } else if (hit && listHover) {
     const r = roleOf((listHover.muscles[hit.id] ?? 0) * 0.6);
-    showTooltip(hit, `${esc(listHover.name)}: ${r ? r.one : 'prawie nie pracuje'}`);
+    showTooltip(hit, `${esc(listHover.name)}: ${r ? r.one : T('prawie nie pracuje')}`);
   } else if (hit) {
     const w = analysis.weekly[hit.id];
-    const dayTxt = focusId ? `<br>${esc(workout(focusId).name)}: ${analysis.perWorkout[focusId][hit.id].toFixed(1)} serii` : '';
-    showTooltip(hit, `Tydzień: <b>${w.toFixed(1)}</b> efektywnych serii – ${volumeStatus(w).label}${dayTxt}`);
+    const dayTxt = focusId ? `<br>${esc(workout(focusId).name)}: ${analysis.perWorkout[focusId][hit.id].toFixed(1)} ${T('serii')}` : '';
+    showTooltip(hit, `${T('Tydzień:')} <b>${w.toFixed(1)}</b> ${T('efektywnych serii')} – ${volumeStatus(w).label}${dayTxt}`);
   } else showTooltip(null);
   paintMuscles(display, hovered, colorFn, glowFn);
   highlightPlan(hovered);
@@ -1046,16 +1046,16 @@ function highlightPlan(id) {
 
 function renderLegend(m) {
   if (m === 'anim') {
-    ui.legend.innerHTML = `<span>praca mięśni teraz:</span><div class="legend-bar"></div><span>mocno</span>`;
+    ui.legend.innerHTML = `<span>${T('praca mięśni teraz:')}</span><div class="legend-bar"></div><span>${T('mocno')}</span>`;
     return;
   }
   if (m === 'preview') {
-    ui.legend.innerHTML = `<span>udział mięśnia:</span><div class="legend-bar"></div><span>główny</span>`;
+    ui.legend.innerHTML = `<span>${T('udział mięśnia:')}</span><div class="legend-bar"></div><span>${T('główny')}</span>`;
     return;
   }
   const th = m === 'day' ? DAY_THRESHOLDS : WEEK_THRESHOLDS;
   const box = (v, t) => `<span class="lg"><i style="background:${cssVolumeColor(v, th)}"></i>${t}</span>`;
-  ui.legend.innerHTML = (m === 'day' ? '<b>Serie w tym treningu:</b> ' : '<b>Serie tygodniowo:</b> ') +
+  ui.legend.innerHTML = (m === 'day' ? `<b>${T('Serie w tym treningu:')}</b> ` : `<b>${T('Serie tygodniowo:')}</b> `) +
     box(0, '0') + box(th[0] * 0.8, `&lt; ${th[0]}`) + box((th[0] + th[1]) / 2, `${th[0]}–${th[1]}`) + box(th[2] * 0.75, `${th[1]}–${th[2]}`) + box(th[3] + 2, `&gt; ${th[2]}`);
 }
 

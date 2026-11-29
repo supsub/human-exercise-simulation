@@ -4,6 +4,7 @@ import { VERSION, BUILT } from './version.js';
 import * as planner from './plan/planView.js';
 import { getSex, setSex, onSex } from './sex.js';
 import { askConfirm } from './dialog.js';
+import { t, LANG, setLang } from './i18n.js';
 
 // Konto i synchronizacja planów między urządzeniami (Supabase: logowanie Google, tabela user_data;
 // link w mailu tylko na lokalnej bazie testowej – maile w podglądzie Mailpit).
@@ -143,12 +144,12 @@ async function push(now = false) {
 }
 
 // --- interfejs ---
-const LABEL = { off: '', ok: 'Zapisane na koncie', wait: 'Zapisuję…', sync: 'Synchronizuję…', err: 'Brak połączenia – zmiany są w telefonie, wyślą się później' };
+const LABEL = { off: '', ok: t('Zapisane na koncie'), wait: t('Zapisuję…'), sync: t('Synchronizuję…'), err: t('Brak połączenia – zmiany są w telefonie, wyślą się później') };
 function setState(s) {
   state = s;
   if (s === 'ok' || s === 'err') ready();   // pierwsza wymiana z kontem zakończona
   ui.btn.dataset.state = user ? s : 'off';
-  ui.btn.title = user ? `${user.email} – ${LABEL[s]}` : 'Zaloguj się, żeby mieć plany na każdym urządzeniu';
+  ui.btn.title = user ? `${user.email} – ${LABEL[s]}` : t('Zaloguj się, żeby mieć plany na każdym urządzeniu');
   ui.status.textContent = LABEL[s];
   ui.status.className = `auth-status ${s}`;
 }
@@ -157,7 +158,7 @@ function renderUser() {
   const name = user?.user_metadata?.full_name || user?.email || '';
   const first = name.split(/[ @]/)[0], pic = user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
   const av = pic ? `<img class="av" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : `<span class="av">${esc(first[0]?.toUpperCase() ?? '?')}</span>`;
-  ui.btn.innerHTML = user ? `${av}<span class="lbl">${esc(first)}</span>` : '<span class="lbl">Zaloguj się</span>';
+  ui.btn.innerHTML = user ? `${av}<span class="lbl">${esc(first)}</span>` : `<span class="lbl">${t('Zaloguj się')}</span>`;
   ui.pic.hidden = !pic; if (pic) ui.pic.src = pic;
   ui.who.textContent = user ? `${name}${user.email && user.email !== name ? ` (${user.email})` : ''}` : '';
   setState(user ? state : 'off');
@@ -167,14 +168,19 @@ ui.btn.onclick = () => { ui.dlg.hidden = !ui.dlg.hidden; ui.msg.textContent = ''
 ui.close.onclick = () => (ui.dlg.hidden = true);
 // Ustawienia (⚙): funkcje poboczne – twarz na modelu, o projekcie
 const set = { btn: $('settings-open'), dlg: $('settings-dialog') };
-{ const [d, t] = BUILT.split(' '), [y, m, dd] = d.split('-');
-  $('app-version').textContent = `wersja ${VERSION} · ${dd}.${m}.${y} ${t}${DB.name !== 'prod' ? ' · baza lokalna' : ''}`; }
+{ const [d, tm] = BUILT.split(' '), [y, m, dd] = d.split('-');
+  $('app-version').textContent = `${t('wersja')} ${VERSION} · ${dd}.${m}.${y} ${tm}${DB.name !== 'prod' ? ` · ${t('baza lokalna')}` : ''}`; }
 set.btn.onclick = () => { set.dlg.hidden = !set.dlg.hidden; ui.dlg.hidden = true; };
 // sylwetka modelu: mężczyzna / kobieta – zmienia się od razu, okienko zostaje otwarte
 const sexBtns = [...$('sex-switch').children];
 const showSex = () => sexBtns.forEach((b) => b.setAttribute('aria-checked', String(b.dataset.sex === getSex())));
 sexBtns.forEach((b) => (b.onclick = () => { setSex(b.dataset.sex); showSex(); }));
 showSex();
+// język: zmiana przeładowuje stronę (dane zostają)
+for (const b of $('lang-switch').children) {
+  b.setAttribute('aria-checked', String(b.dataset.lang === LANG));
+  b.onclick = () => { if (b.dataset.lang !== LANG) setLang(b.dataset.lang); };
+}
 $('face-open').addEventListener('click', () => (set.dlg.hidden = true));   // twarz otwiera własny panel
 document.addEventListener('pointerdown', (e) => {                         // klik poza okienkiem je zamyka
   for (const m of [ui, set]) if (!m.dlg.hidden && !m.dlg.contains(e.target) && !m.btn.contains(e.target)) m.dlg.hidden = true;
@@ -182,29 +188,29 @@ document.addEventListener('pointerdown', (e) => {                         // kli
 const back = () => location.origin + location.pathname;
 ui.google.onclick = async () => {
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back() } });
-  if (error) ui.msg.textContent = `Nie udało się: ${error.message}`;
+  if (error) ui.msg.textContent = `${t('Nie udało się:')} ${error.message}`;
 };
 ui.mailForm.onsubmit = async (e) => {
   e.preventDefault();
-  ui.msg.textContent = 'Wysyłam…';
+  ui.msg.textContent = t('Wysyłam…');
   const { error } = await sb.auth.signInWithOtp({ email: ui.email.value.trim(), options: { emailRedirectTo: back() } });
-  ui.msg.textContent = error ? `Nie udało się: ${error.message}` : 'Sprawdź skrzynkę i kliknij link w mailu.';
+  ui.msg.textContent = error ? `${t('Nie udało się:')} ${error.message}` : t('Sprawdź skrzynkę i kliknij link w mailu.');
 };
 // Wylogowanie: plany zostają na koncie, a to urządzenie wraca do trybu gościa (nikt po nas ich tu nie zobaczy).
 // Nie może się „zawiesić”: wysyłka zmian i wylogowanie na serwerze mają limit czasu, a sesja i dane
 // w przeglądarce są czyszczone zawsze – na końcu strona wczytuje się od nowa jako gość.
 const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r({ timeout: true }), ms))]);
 ui.logout.onclick = async () => {
-  ui.logout.disabled = true; ui.logout.textContent = 'Wylogowuję…';
+  ui.logout.disabled = true; ui.logout.textContent = t('Wylogowuję…');
   try {
     await within(push(true), 4000);
-    if (state === 'err' && !await askConfirm('Wylogować mimo to?', 'Ostatnie zmiany nie są jeszcze zapisane na koncie (brak połączenia). Te zmiany przepadną.', { ok: 'Wyloguj' })) {
-      ui.logout.disabled = false; ui.logout.textContent = 'Wyloguj';
+    if (state === 'err' && !await askConfirm(t('Wylogować mimo to?'), t('Ostatnie zmiany nie są jeszcze zapisane na koncie (brak połączenia). Te zmiany przepadną.'), { ok: t('Wyloguj') })) {
+      ui.logout.disabled = false; ui.logout.textContent = t('Wyloguj');
       return;
     }
     leaving = true; clearTimeout(timer);   // od tej chwili nic nie trafia na konto
     ui.dlg.hidden = true;                   // ekran wylogowania zamiast znikających pól – aż strona wczyta się od nowa
-    loading.querySelector('p').textContent = 'Wylogowuję…';
+    loading.querySelector('p').textContent = t('Wylogowuję…');
     loading.classList.remove('fade'); loading.hidden = false;
     await within(sb.auth.signOut({ scope: 'local' }), 3000);
   } catch (e) { console.warn('logout', e); }
@@ -246,8 +252,8 @@ planner.onSave(() => push());
 onSex(() => { showSex(); push(); });   // sylwetka to część danych konta
 // gość chce coś utworzyć albo zmienić – zapraszamy do logowania
 const askLogin = (text) => { $('settings-dialog').hidden = true; ui.dlg.hidden = false; ui.msg.textContent = text; };
-planner.onNeedLogin(() => askLogin('Zaloguj się, żeby tworzyć kolejne plany i zapisywać je na koncie.'));
-$('guest-login').onclick = () => askLogin('Plan zostanie zapisany na Twoim koncie.');
+planner.onNeedLogin(() => askLogin(t('Zaloguj się, żeby tworzyć kolejne plany i zapisywać je na koncie.')));
+$('guest-login').onclick = () => askLogin(t('Plan zostanie zapisany na Twoim koncie.'));
 // Aktualizacja otwartej karty: nowa wersja aplikacji (src/version.js na serwerze) → przeładowanie.
 // Przy powrocie do karty od razu; w tle co 10 min tylko, gdy karta jest schowana – nigdy w trakcie zapisu.
 let updating = false;
@@ -255,9 +261,9 @@ function updateApp() {
   if (updating) return; updating = true;
   // zabezpieczenie przed pętlą: jeśli przed chwilą już się odświeżaliśmy, a dalej jest staro – tylko komunikat
   const last = +sessionStorage.getItem('hes.updatedAt') || 0;
-  if (Date.now() - last < 60000) { setState('err'); ui.status.textContent = 'Jest nowsza wersja aplikacji – odśwież stronę.'; return; }
+  if (Date.now() - last < 60000) { setState('err'); ui.status.textContent = t('Jest nowsza wersja aplikacji – odśwież stronę.'); return; }
   sessionStorage.setItem('hes.updatedAt', String(Date.now()));
-  loading.querySelector('p').textContent = 'Aktualizuję aplikację…';
+  loading.querySelector('p').textContent = t('Aktualizuję aplikację…');
   loading.classList.remove('fade'); loading.hidden = false;
   location.reload();
 }

@@ -1,11 +1,12 @@
 import { body, camera, controls, flyCamera } from './scene.js';
 import { faceCanvas, applyFaceTexture, removeFace } from './face.js';
+import { t } from './i18n.js';
 
 // „Twoja twarz”: wybierasz zdjęcie, dotykasz oczu, nosa i ust – twarz nakłada się na model.
 // Zdjęcie nie opuszcza urządzenia: w pamięci przeglądarki zapisujemy tylko gotową teksturę twarzy (512 px).
 const KEY = 'hes.face.v1';
 const TONE = 'model';   // twarz w odcieniu skóry modelu
-const STEPS = ['Dotknij oka po lewej stronie zdjęcia', 'Dotknij oka po prawej stronie zdjęcia', 'Dotknij czubka nosa', 'Dotknij środka ust'];
+const STEPS = [t('Dotknij oka po lewej stronie zdjęcia'), t('Dotknij oka po prawej stronie zdjęcia'), t('Dotknij czubka nosa'), t('Dotknij środka ust')];
 const $ = (id) => document.getElementById(id);
 const ui = { open: $('face-open'), dialog: $('face-dialog'), close: $('face-close'), file: $('face-file'), undo: $('face-undo'),
   remove: $('face-remove'), step: $('face-step'), canvas: $('face-photo'), zoomIn: $('face-zoom-in'), zoomOut: $('face-zoom-out') };
@@ -41,8 +42,8 @@ function draw() {
     ctx.fillStyle = ['#4fb3ff', '#4fb3ff', '#f2c94c', '#eb3b3b'][i]; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
   });
-  ui.step.textContent = !view ? 'Dotknij twarzy na zdjęciu – przybliżymy ją.'
-    : pts.length < 4 ? `${pts.length + 1}/4: ${STEPS[pts.length]}` : 'Gotowe – twarz jest na modelu. Źle trafiony punkt? „Cofnij”.';
+  ui.step.textContent = !view ? t('Dotknij twarzy na zdjęciu – przybliżymy ją.')
+    : pts.length < 4 ? `${pts.length + 1}/4: ${STEPS[pts.length]}` : t('Gotowe – twarz jest na modelu. Źle trafiony punkt? „Cofnij”.');
   ui.undo.disabled = !view;
   ui.zoomIn.disabled = ui.zoomOut.disabled = !view;
 }
@@ -53,7 +54,7 @@ function finish() {
   applyFaceTexture(body, cv, cv.mouth, TONE);
   let tex = cv.toDataURL('image/webp', 0.9);
   if (!tex.startsWith('data:image/webp')) tex = cv.toDataURL('image/png');
-  try { localStorage.setItem(KEY, JSON.stringify({ tex, mouth: cv.mouth })); } catch { ui.step.textContent = 'Nie udało się zapisać twarzy w pamięci przeglądarki.'; }
+  try { localStorage.setItem(KEY, JSON.stringify({ tex, mouth: cv.mouth })); } catch { ui.step.textContent = t('Nie udało się zapisać twarzy w pamięci przeglądarki.'); }
 }
 
 ui.canvas.addEventListener('pointerdown', (e) => {
@@ -74,7 +75,7 @@ ui.file.onchange = async () => {
   const f = ui.file.files[0];
   if (!f) return;
   const im = await createImageBitmap(f, { imageOrientation: 'from-image' }).catch(() => null);
-  if (!im) { ui.step.textContent = 'Nie udało się otworzyć zdjęcia.'; return; }
+  if (!im) { ui.step.textContent = t('Nie udało się otworzyć zdjęcia.'); return; }
   const k = Math.min(1, 1600 / Math.max(im.width, im.height));
   photo = document.createElement('canvas');
   photo.width = Math.round(im.width * k); photo.height = Math.round(im.height * k);
@@ -83,7 +84,7 @@ ui.file.onchange = async () => {
   draw();
   ui.file.value = '';
 };
-ui.remove.onclick = () => { removeFace(body); localStorage.removeItem(KEY); photo = null; pts = []; view = null; draw(); ui.step.textContent = 'Twarz usunięta.'; };
+ui.remove.onclick = () => { removeFace(body); localStorage.removeItem(KEY); photo = null; pts = []; view = null; draw(); ui.step.textContent = t('Twarz usunięta.'); };
 
 // Okno: kamera podjeżdża do głowy, żeby od razu było widać efekt; po zamknięciu wraca
 function headCamera() {

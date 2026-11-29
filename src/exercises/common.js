@@ -1,3 +1,4 @@
+import { tr } from '../i18n.js';
 import { smoothstep, clamp, lerp } from '../kinematics.js';
 import { DIMS } from '../dims.js';
 import { MUSCLES } from '../muscles.js';
@@ -97,6 +98,9 @@ export const ROLES = [
   { id: 'assist', min: 0.25, label: 'Pomagają', one: 'pomaga w ruchu' },
   { id: 'stab', min: 0.1, label: 'Trzymają pozycję', one: 'pracuje lekko, utrzymując stabilną pozycję' },
 ];
+for (const k of Object.values(PHASE_KIND)) tr(k, 'label', 'hint');
+for (const b of Object.values(BREATH)) tr(b, 'label');
+for (const r of ROLES) tr(r, 'label', 'one');
 export const roleOf = (a) => ROLES.find((r) => a >= r.min) ?? null;
 
 // Pozycja stojąca (punkt wyjścia i pozycja spoczynkowa)

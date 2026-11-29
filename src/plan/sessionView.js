@@ -4,12 +4,12 @@
 // Sesja: { id, date: 'RRRR-MM-DD', planId, workoutId, name, items: [{ exId, sets: [{ reps, kg, done }] }], planned: [{ exId, sets, reps }], finished, upd }
 import { parseDate } from './analysis.js';
 import { askConfirm } from '../dialog.js';
+import { t, plural, LANG, MONTHS_SHORT, weekdayOf, dayMonth } from '../i18n.js';
 import { CATALOG_BY_ID, isTime, loadOf, addLoadHint, defaultAmount, amountRange, fmtAmount } from './catalog.js';
 
-const WEEKDAYS = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
-const MONTHS_GEN = ['stycznia', 'lutego', 'marca', 'kwietnia', 'maja', 'czerwca', 'lipca', 'sierpnia', 'września', 'października', 'listopada', 'grudnia'];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-export const dateLabel = (iso) => { const d = parseDate(iso); return `${WEEKDAYS[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]}`; };
+export const dateLabel = (iso) => { const d = parseDate(iso); return `${weekdayOf(d)}, ${dayMonth(d)}`; };
+const HALF = LANG === 'pl' ? '0,5' : '0.5';
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 // poprzednie wykonanie ćwiczenia: najnowszy wcześniejszy trening, w którym miało serie z ciężarem
@@ -27,17 +27,16 @@ export function lastKg(sessions, exId, beforeIso = '9999', j = Infinity) {
 export const newSet = (ex, sessions, iso, reps, j) => ({ reps: reps ?? defaultAmount(ex), kg: loadOf(ex) !== 'none' ? lastKg(sessions, ex.id, iso, j) : null, done: false });
 export function sessionFromWorkout(w, plan, iso, sessions) {
   return {
-    id: newId(), date: iso, planId: plan?.id ?? null, workoutId: w?.id ?? null, name: w?.name ?? 'Trening', finished: false, upd: Date.now(),
+    id: newId(), date: iso, planId: plan?.id ?? null, workoutId: w?.id ?? null, name: w?.name ?? t('Trening'), finished: false, upd: Date.now(),
     // plan treningu z dnia zapisu (do podsumowania „co zmieniono względem planu”) – późniejsze zmiany planu nie zmieniają historii
     planned: (w?.items ?? []).filter((it) => CATALOG_BY_ID[it.exId]).map(({ exId, sets, reps }) => ({ exId, sets, reps })),
     items: (w?.items ?? []).filter((it) => CATALOG_BY_ID[it.exId]).map((it) => ({
       exId: it.exId, sets: Array.from({ length: it.sets }, (_, j) => newSet(CATALOG_BY_ID[it.exId], sessions, iso, it.reps, j)) })),
   };
 }
-const MONTHS_SHORT = ['sty', 'lut', 'mar', 'kwi', 'maj', 'cze', 'lip', 'sie', 'wrz', 'paź', 'lis', 'gru'];
-const serie = (n) => `${n} ${n === 1 ? 'seria' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'serie' : 'serii'}`;
+const serie = (n) => `${n} ${plural(n, ['seria', 'serie', 'serii'], ['set', 'sets'])}`;
 // ilość z jednostką, żeby same liczby nie zgadywały: „8 powt.”, „45 s”, „20 kroków”
-const amt = (ex, n) => (isTime(ex) || ex?.repsLabel ? fmtAmount(ex, n) : `${n} powt.`);
+const amt = (ex, n) => (isTime(ex) || ex?.repsLabel ? fmtAmount(ex, n) : `${n} ${t('powt.')}`);
 const one = (ex, x) => `${amt(ex, x.reps ?? defaultAmount(ex))}${x.kg ? ` × ${x.kg} kg` : ''}`;
 // skrót zwiniętej karty: „3 serie: 8 powt. × 60 kg” albo serie po kolei, gdy się różnią
 export function setsLabel(ex, sets) {
@@ -45,7 +44,7 @@ export function setsLabel(ex, sets) {
   if (parts.length && parts.every((x) => x === parts[0])) return `${serie(sets.length)}: ${parts[0]}`;
   // ta sama ilość, różne ciężary: „3 serie po 8 powt.: 50 / 55 / 60 kg”
   const a = sets.map((x) => amt(ex, x.reps ?? defaultAmount(ex)));
-  if (a.every((x) => x === a[0]) && sets.every((x) => x.kg)) return `${serie(sets.length)} po ${a[0]}: ${sets.map((x) => x.kg).join(' / ')} kg`;
+  if (a.every((x) => x === a[0]) && sets.every((x) => x.kg)) return `${t('{s} po {a}', { s: serie(sets.length), a: a[0] })}: ${sets.map((x) => x.kg).join(' / ')} kg`;
   return parts.join(' · ');
 }
 // „Poprzednio (24 lis): 8 powt. × 50 kg · 8 powt. × 55 kg” – co było ostatnim razem przy tym ćwiczeniu
@@ -54,7 +53,7 @@ export function lastLabel(ex, sessions, iso) {
     .find((s) => s.items.some((it) => it.exId === ex.id && it.sets.length));
   if (!prev) return '';
   const it = prev.items.find((x) => x.exId === ex.id), done = it.sets.filter((x) => x.done), d = parseDate(prev.date);
-  return `Poprzednio (${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}): ${setsLabel(ex, done.length ? done : it.sets)}`;
+  return `${t('Poprzednio')} (${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}): ${setsLabel(ex, done.length ? done : it.sets)}`;
 }
 export const sessionStats = (s) => { const all = s.items.flatMap((it) => it.sets); return { done: all.filter((x) => x.done).length, total: all.length }; };
 // ćwiczenia z planu tamtego dnia, których nie ma w zapisie (usunięte „✕”) – można je przywrócić
@@ -63,7 +62,7 @@ const removedPlanned = (s) => (s.planned ?? []).filter((p) => CATALOG_BY_ID[p.ex
 export const itemState = (it) => { const d = it.sets.filter((x) => x.done).length; return d && d === it.sets.length ? 'done' : d ? 'started' : 'todo'; };
 // ćwiczenie z masą ciała ma pola na ciężar tylko po włączeniu „+ Obciążenie” (albo gdy ciężar już wpisano)
 export const weighted = (ex, it) => loadOf(ex) === 'kg' || (loadOf(ex) === 'body' && (it.weighted ?? it.sets.some((x) => x.kg > 0)));
-const STATE_LABEL = { done: 'zrobione', started: 'w trakcie', todo: 'nie zaczęte' };
+const STATE_LABEL = { done: t('zrobione'), started: t('w trakcie'), todo: t('nie zaczęte') };
 const firstOpen = (s) => { const i = s.items.findIndex((it) => itemState(it) !== 'done'); return i >= 0 ? i : null; };
 // rozwinięte jest najwyżej jedno ćwiczenie (akordeon); pamiętamy je per trening między odświeżeniami widoku
 let open = { sid: null, i: null };
@@ -74,45 +73,45 @@ export function renderSession(el, ctx) {
   if (open.sid !== s.id) open = { sid: s.id, i: firstOpen(s) };
   if (open.i !== null && !s.items[open.i]) open.i = null;
   el.innerHTML = `
-    <div class="ses-head"><button class="link ses-back">← Kalendarz</button><span class="muted">${esc(dateLabel(s.date))}</span></div>
+    <div class="ses-head"><button class="link ses-back">← ${t('Kalendarz')}</button><span class="muted">${esc(dateLabel(s.date))}</span></div>
     <div class="ses-title">${s.workoutId ? ctx.badge(s.workoutId) : ''} <b>${esc(s.name)}</b>
-      <span class="ses-state ${s.finished ? 'done' : ''}">${s.finished ? '✓ zakończony' : 'w trakcie'} · ${st.done}/${st.total} serii</span></div>
+      <span class="ses-state ${s.finished ? 'done' : ''}">${s.finished ? t('✓ zakończony') : t('w trakcie')} · ${st.done}/${st.total} ${t('serii')}</span></div>
     ${s.items.map((it, i) => {
       const ex = CATALOG_BY_ID[it.exId]; if (!ex) return '';
       const load = loadOf(ex), r = amountRange(ex), d = it.sets.filter((x) => x.done).length, state = itemState(it), isOpen = i === open.i;
       const brief = setsLabel(ex, it.sets);
       return `<div class="ses-ex st-${state}${isOpen ? ' open' : ''}${isOpen && ex.id === ctx.selectedExId ? ' cur' : ''}" data-i="${i}">
-        <div class="ses-ex-head" title="${isOpen ? 'Zwiń' : 'Pokaż szczegóły i ćwiczenie na modelu'}">
+        <div class="ses-ex-head" title="${isOpen ? t('Zwiń') : t('Pokaż szczegóły i ćwiczenie na modelu')}">
           <span class="ses-dot" title="${STATE_LABEL[state]}">${state === 'done' ? '✓' : ''}</span>
           <span class="ses-title2"><span class="ses-name">${esc(ex.name)}</span>${isOpen ? '' : `<span class="muted small ses-brief">${esc(brief)}</span>`}</span>
           <span class="ses-count">${d}/${it.sets.length}</span>
-          ${isOpen ? '<button class="icon ses-alt" title="Zamienniki – inne ćwiczenia na te same mięśnie">⇄</button><button class="icon ses-del" title="Usuń z tego treningu">✕</button>' : '<span class="ses-chev">▾</span>'}</div>
-        ${isOpen && load === 'body' ? `<div class="ses-load" role="group" aria-label="Obciążenie">
-          <button class="ses-load-b${weighted(ex, it) ? '' : ' on'}" data-w="0">Masa ciała</button>
-          <button class="ses-load-b${weighted(ex, it) ? ' on' : ''}" data-w="1">+ Obciążenie</button>
+          ${isOpen ? `<button class="icon ses-alt" title="${t('Zamienniki – inne ćwiczenia na te same mięśnie')}">⇄</button><button class="icon ses-del" title="${t('Usuń z tego treningu')}">✕</button>` : '<span class="ses-chev">▾</span>'}</div>
+        ${isOpen && load === 'body' ? `<div class="ses-load" role="group" aria-label="${t('Obciążenie')}">
+          <button class="ses-load-b${weighted(ex, it) ? '' : ' on'}" data-w="0">${t('Masa ciała')}</button>
+          <button class="ses-load-b${weighted(ex, it) ? ' on' : ''}" data-w="1">${t('+ Obciążenie')}</button>
           ${weighted(ex, it) ? `<span class="muted small ses-load-hint">${esc(addLoadHint(ex))}</span>` : ''}</div>` : ''}
         ${isOpen ? `${it.sets.map((x, j) => `<div class="ses-set${x.done ? ' done' : ''}" data-j="${j}">
           <span class="ses-n">${j + 1}</span>
-          <span class="ses-amtbox">${x.done ? '' : `<button class="ses-rstep" data-d="-${r.step}" title="−${r.step}">−</button>`}<input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? 'Sekundy' : 'Powtórzenia'}">${x.done ? '' : `<button class="ses-rstep" data-d="${r.step}" title="+${r.step}">+</button>`}</span>
-          <span class="ses-u">${isTime(ex) ? 's' : ex.repsLabel ?? 'powt.'}</span>
+          <span class="ses-amtbox">${x.done ? '' : `<button class="ses-rstep" data-d="-${r.step}" title="−${r.step}">−</button>`}<input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? t('Sekundy') : t('Powtórzenia')}">${x.done ? '' : `<button class="ses-rstep" data-d="${r.step}" title="+${r.step}">+</button>`}</span>
+          <span class="ses-u">${isTime(ex) ? 's' : ex.repsLabel ?? t('powt.')}</span>
           <span></span>
-          <button class="ses-done" title="${x.done ? 'Zrobione – kliknij, aby cofnąć' : 'Oznacz serię jako zrobioną'}" aria-pressed="${x.done}">✓</button>
+          <button class="ses-done" title="${x.done ? t('Zrobione – kliknij, aby cofnąć') : t('Oznacz serię jako zrobioną')}" aria-pressed="${x.done}">✓</button>
           ${!weighted(ex, it) ? '' : `<div class="ses-kgrow${x.done ? ' done' : ''}">
-            ${x.done ? '' : '<button class="ses-step" data-d="-1">−1</button><button class="ses-step" data-d="-0.5">−0,5</button>'}
-            <label class="ses-kgbox"><input class="ses-kg" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${x.kg ?? ''}" placeholder="0" title="${load === 'body' ? 'Dodatkowy ciężar (opcjonalnie)' : 'Ciężar'}"><span class="ses-u">kg</span></label>
-            ${x.done ? '' : '<button class="ses-step" data-d="0.5">+0,5</button><button class="ses-step" data-d="1">+1</button>'}
+            ${x.done ? '' : `<button class="ses-step" data-d="-1">−1</button><button class="ses-step" data-d="-0.5">−${HALF}</button>`}
+            <label class="ses-kgbox"><input class="ses-kg" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${x.kg ?? ''}" placeholder="0" title="${load === 'body' ? t('Dodatkowy ciężar (opcjonalnie)') : t('Ciężar')}"><span class="ses-u">kg</span></label>
+            ${x.done ? '' : `<button class="ses-step" data-d="0.5">+${HALF}</button><button class="ses-step" data-d="1">+1</button>`}
           </div>`}
         </div>`).join('')}
-        <div class="ses-ex-foot"><button class="link small ses-addset">+ seria</button>${it.sets.length > 1 ? '<button class="link small ses-rmset">− seria</button>' : ''}</div>
-        ${(() => { const l = lastLabel(ex, ctx.sessions, s.date); return l ? `<div class="muted small ses-last" title="Co było przy tym ćwiczeniu na poprzednim treningu">${esc(l)}</div>` : ''; })()}` : ''}
+        <div class="ses-ex-foot"><button class="link small ses-addset">${t('+ seria')}</button>${it.sets.length > 1 ? `<button class="link small ses-rmset">${t('− seria')}</button>` : ''}</div>
+        ${(() => { const l = lastLabel(ex, ctx.sessions, s.date); return l ? `<div class="muted small ses-last" title="${t('Co było przy tym ćwiczeniu na poprzednim treningu')}">${esc(l)}</div>` : ''; })()}` : ''}
       </div>`;
-    }).join('') || '<div class="muted">Brak ćwiczeń – dodaj, co dziś robisz.</div>'}
-    ${(() => { const rm = removedPlanned(s); return rm.length ? `<div class="ses-removed"><div class="muted small">Pominięte w tym treningu:</div>
+    }).join('') || `<div class="muted">${t('Brak ćwiczeń – dodaj, co dziś robisz.')}</div>`}
+    ${(() => { const rm = removedPlanned(s); return rm.length ? `<div class="ses-removed"><div class="muted small">${t('Pominięte w tym treningu:')}</div>
       ${rm.map((p) => `<div class="ses-rm-row" data-ex="${p.exId}"><s>${esc(CATALOG_BY_ID[p.exId].name)}</s><span class="muted small">${serie(p.sets)}</span>
-        <button class="chip ses-restore" title="Przywróć to ćwiczenie do treningu">↺ Przywróć</button></div>`).join('')}</div>` : ''; })()}
-    <button class="add-ex ses-add">+ Dodaj ćwiczenie</button>
-    <div class="ses-foot"><button class="primary ses-finish">${s.finished ? 'Wznów trening' : 'Zakończ trening'}</button>
-      <button class="link ses-remove">Usuń zapis</button></div>`;
+        <button class="chip ses-restore" title="${t('Przywróć to ćwiczenie do treningu')}">${t('↺ Przywróć')}</button></div>`).join('')}</div>` : ''; })()}
+    <button class="add-ex ses-add">${t('+ Dodaj ćwiczenie')}</button>
+    <div class="ses-foot"><button class="primary ses-finish">${s.finished ? t('Wznów trening') : t('Zakończ trening')}</button>
+      <button class="link ses-remove">${t('Usuń zapis')}</button></div>`;
 
   const change = () => { s.upd = Date.now(); ctx.onChange(); };
   const show = (i) => { open.i = i; renderSession(el, ctx); const ex = i !== null && CATALOG_BY_ID[s.items[i]?.exId]; if (ex) ctx.onOpenExercise(ex); };
@@ -129,7 +128,7 @@ export function renderSession(el, ctx) {
   }; });
   // „Zakończ trening” – powrót do kalendarza, kafelek dnia z animacją „wykonany” (planView); „Wznów” – zostajemy w treningu
   el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; s.upd = Date.now(); if (s.finished && ctx.onFinished) ctx.onFinished(); else change(); };
-  el.querySelector('.ses-remove').onclick = async () => { if (await askConfirm('Usunąć zapis treningu?', `Z dnia: ${dateLabel(s.date)}. Serie i ciężary z tego dnia przepadną.`)) ctx.onDelete(); };
+  el.querySelector('.ses-remove').onclick = async () => { if (await askConfirm(t('Usunąć zapis treningu?'), t('Z dnia: {d}. Serie i ciężary z tego dnia przepadną.', { d: dateLabel(s.date) }))) ctx.onDelete(); };
   el.querySelectorAll('.ses-ex').forEach((box) => {
     const i = +box.dataset.i, it = s.items[i], ex = CATALOG_BY_ID[it.exId];
     // nagłówek: rozwiń to ćwiczenie (poprzednie się zwija) albo zwiń rozwinięte

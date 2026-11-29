@@ -33,6 +33,18 @@ Logowanie (Google; link w mailu tylko na lokalnej bazie) i synchronizacja planó
 
 Numer wersji i data są w menu ⚙ (`src/version.js`). Przy każdym commicie zmieniającym aplikację aktualizujemy `BUILT` (data i godzina), a `VERSION` podbijamy razem z wpisem w changelogu (docs/index.html).
 
+## Wersje językowe
+
+Aplikacja jest po polsku i po angielsku. Język wybiera się w ⚙ („Język / Language”); bez wyboru – z ustawień przeglądarki
+(polski dla `pl`, angielski dla pozostałych). Zmiana przeładowuje stronę, dane zostają.
+
+- Teksty w kodzie: `t('polski tekst')` (w `planView.js` jako `T(…)`), parametry w klamrach: `t('Usunąć plan „{name}”?', { name })`.
+  Statyczny HTML: atrybuty `data-i18n`, `data-i18n-title`, `data-i18n-placeholder`, `data-i18n-aria`.
+- Słowniki: `src/i18n/en-ui.js` (interfejs) i `src/i18n/en-content.js` (ćwiczenia, typowe błędy, mięśnie). Klucz = tekst polski.
+- Brakujące tłumaczenia: `node tools/i18n-keys.mjs --missing en` (sprawdzane też w `tools/test.sh`; scenariusz
+  „wersja angielska” w `tools/smoke.html` przechodzi przez wszystkie główne widoki i pilnuje, żeby nie było polskich tekstów).
+- Zmiana polskiego tekstu = zmiana klucza: trzeba poprawić też tłumaczenie (test to wyłapie).
+
 ## Testy przed wdrożeniem
 
 `tools/test.sh` (ok. 30 s) – test fizyki ćwiczeń (`tools/sheet.html?check`, liczony raz – szkielet i bryły kolizyjne są wspólne dla obu sylwetek) i testy podstawowych funkcji (`tools/smoke.html`: tryb gościa, dodawanie ćwiczeń, logowanie przy nowym planie, przełącznik sylwetki, ekran wczytywania, wylogowanie). Wszystko równolegle w kilku przeglądarkach bez okna (`tools/run_pages.py`, własny serwer `tools/serve.py`); aplikacja w ramce testów nie rysuje 3D. Uruchamiamy przed każdym commitem; GitHub Actions (`.github/workflows/deploy.yml`) uruchamia je przy każdym pushu i wdraża stronę na GitHub Pages tylko wtedy, gdy przejdą. Nowa funkcja = nowy scenariusz w `tools/smoke.html`.

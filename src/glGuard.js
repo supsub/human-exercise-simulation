@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 // Utrata grafiki 3D (WebGL): telefon przy braku pamięci potrafi odebrać stronie kontekst GPU –
 // wtedy zamiast modelu jest białe pole ze „smutną buźką”, a strona sama się nie podnosi.
 // Po utracie odświeżamy stronę (dane są w pamięci przeglądarki / na koncie, nic nie ginie),
@@ -14,7 +15,7 @@ function recover() {
   const box = document.createElement('div');
   box.id = 'gl-lost';
   box.className = 'gl-lost';
-  box.innerHTML = '<p>Przeglądarka wyłączyła grafikę 3D (zwykle z braku pamięci w telefonie).</p><button class="primary">Odśwież stronę</button>';
+  box.innerHTML = `<p>${t('Przeglądarka wyłączyła grafikę 3D (zwykle z braku pamięci w telefonie).')}</p><button class="primary">${t('Odśwież stronę')}</button>`;
   box.querySelector('button').onclick = () => location.reload();
   document.body.appendChild(box);
 }

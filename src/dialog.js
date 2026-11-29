@@ -1,9 +1,10 @@
+import { t } from './i18n.js';
 // Okna dialogowe w stylu aplikacji (zamiast systemowych prompt / confirm z napisem „strona … says”).
 // askText – pole tekstowe (np. nazwa treningu), askConfirm – pytanie tak / nie (np. usuwanie).
 // Zwracają Promise: tekst albo null (anuluj) / true albo false. Enter zatwierdza, Esc i stuknięcie obok anulują.
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function open({ title, text = '', input = null, ok = 'OK', cancel = 'Anuluj', danger = false }) {
+function open({ title, text = '', input = null, ok = 'OK', cancel = t('Anuluj'), danger = false }) {
   return new Promise((resolve) => {
     const prev = document.activeElement;
     const root = document.createElement('div');
@@ -40,6 +41,6 @@ function open({ title, text = '', input = null, ok = 'OK', cancel = 'Anuluj', da
   });
 }
 
-export const askText = (title, value = '', { ok = 'Zapisz', placeholder = '', text = '' } = {}) =>
+export const askText = (title, value = '', { ok = t('Zapisz'), placeholder = '', text = '' } = {}) =>
   open({ title, text, input: { value, placeholder }, ok });
-export const askConfirm = (title, text = '', { ok = 'Usuń', danger = true } = {}) => open({ title, text, ok, danger });
+export const askConfirm = (title, text = '', { ok = t('Usuń'), danger = true } = {}) => open({ title, text, ok, danger });
