@@ -99,18 +99,25 @@ async function setPlanFrom(planId, iso) {
 const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 const tests = {
-  'gość: domyślny „Mój plan” z pustym treningiem'() {
-    return open().then(async () => {
-      await waitFor(() => $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój plan', 'plan „Mój plan”');
-      check(doc().body.classList.contains('guest'), 'brak trybu gościa');
-      check(visible('#guest-bar'), 'brak paska „Zaloguj się…”');
-      await waitFor(() => !visible('#app-loading'), 'zniknięcie ekranu wczytywania u gościa');
-      check($('#plan-days .day-card')?.textContent.includes('Trening A'), 'brak „Trening A”');
-      check($('#auth-open').textContent.trim() === 'Zaloguj się', 'przycisk konta nie mówi „Zaloguj się”');
-    });
-  },
-  async 'gość: dodanie ćwiczenia zostaje po odświeżeniu'() {
+  async 'gość: bez przykładowego planu – może przeglądać ćwiczenia, „Utwórz plan” prosi o logowanie'() {
     await open();
+    await waitFor(() => !visible('#app-loading') && doc().body.classList.contains('no-plan'), 'gość bez planu');
+    check(doc().body.classList.contains('guest'), 'brak trybu gościa');
+    check(!(data()?.plans ?? []).length, `gość dostał plan: ${JSON.stringify(data()?.plans)}`);
+    check($('#auth-open').textContent.trim() === 'Zaloguj się', 'przycisk konta nie mówi „Zaloguj się”');
+    // przeglądanie ćwiczeń bez planu
+    $('#plan-browse').click();
+    await waitFor(() => doc().querySelectorAll('#picker-list .pick').length > 20 && !$('#picker-list .quick-add'), 'lista ćwiczeń (bez dodawania)');
+    check(/Ćwiczenia/.test($('#picker-title').textContent), `tytuł listy: ${$('#picker-title').textContent}`);
+    $('#picker-list .pick').click();
+    await waitFor(() => $('#pb-name')?.textContent && visible('#picker-detail'), 'szczegóły ćwiczenia u gościa');
+    $('#picker-close').click(); await sleep(50);
+    // dawny pusty „Mój plan” gościa znika
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening A', items: [] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && doc().body.classList.contains('no-plan'), 'dawny pusty plan gościa usunięty');
+  },
+  async 'gość z własnym planem: dodanie ćwiczenia zostaje po odświeżeniu'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));
     await waitFor(() => $('.add-ex'), 'przycisk „+ Dodaj ćwiczenie”');
     $('.add-ex').click();
     await waitFor(() => $('#picker-list .quick-add'), 'lista ćwiczeń z „+”');
@@ -120,7 +127,7 @@ const tests = {
     await waitFor(() => $('#plan-days .day-card .item') || $('#plan-days [data-ex]'), 'ćwiczenie widoczne po odświeżeniu');
   },
   async 'jednostki: deska mierzona w sekundach (domyślnie 3 × 30 s)'() {
-    await open();
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));
     await waitFor(() => $('.add-ex'), 'przycisk „+ Dodaj ćwiczenie”');
     $('.add-ex').click();
     await waitFor(() => $('#picker-search'), 'wyszukiwarka');
@@ -515,7 +522,7 @@ const tests = {
     check(det.scrollTop >= before - 80 && det.scrollTop > 40 && pinned(), `przeskoczenie na zamiennik przewinęło widok (było ${before}, jest ${det.scrollTop})`);
   },
   async 'język: przełącznik w ustawieniach (Polski / English), wybór zostaje po odświeżeniu'() {
-    await open(() => localStorage.setItem('hes.lang', 'pl'));
+    await open(() => { localStorage.setItem('hes.lang', 'pl'); (() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })))(); });
     await waitFor(() => !visible('#app-loading') && /Treningów w tygodniu/.test(doc().body.innerText), 'start po polsku');
     check($('#lang-switch [data-lang="pl"]').getAttribute('aria-checked') === 'true', 'przełącznik nie pokazuje polskiego');
     check([...doc().querySelectorAll('#lang-switch button')].every((b) => b.querySelector('svg.flag') && !b.textContent.trim() && b.getAttribute('aria-label')), 'język: przyciski nie są flagami (z nazwą dla czytników ekranu)');
@@ -724,16 +731,16 @@ const tests = {
     $('.cal-undo').click();
     await waitFor(() => !data().sessions.some((x) => x.date === isoOf(mon2)) && $('.cal-skip'), 'cofnięcie pominięcia');
   },
-  async 'gość: „+ Nowy” plan prosi o logowanie (bez okienka z nazwą)'() {
+  async 'gość: „+ Utwórz plan” prosi o logowanie (bez okienka z nazwą)'() {
     await open();
-    await waitFor(() => $('#plan-new'), 'przycisk „+ Nowy”');
-    $('#plan-new').click();
+    await waitFor(() => visible('#plan-create'), 'przycisk „+ Utwórz plan”');
+    $('#plan-create').click();
     await waitFor(() => visible('#auth-dialog'), 'okienko logowania');
     check(!win().__dialogs.length && !$('.dlg-back'), `wyskoczyło okienko: ${win().__dialogs.join(', ')}`);
-    check(data().plans.length === 1, 'powstał nowy plan bez logowania');
+    check(!(data()?.plans ?? []).length, 'powstał nowy plan bez logowania');
   },
   async 'okna dialogowe w stylu aplikacji: nowy trening, zmiana nazwy (Esc), usuwanie z potwierdzeniem'() {
-    await open();
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));
     await waitFor(() => $('#workout-new'), 'przycisk „+ Nowy trening”');
     $('#workout-new').click();
     await waitFor(() => $('.dlg-back .dlg-input'), 'okno z nazwą nowego treningu');
@@ -778,7 +785,7 @@ const tests = {
     check(scene.body.sex === 'm', 'model nie wrócił do mężczyzny');
   },
   async 'telefon: stuknięcie mięśnia → lista ćwiczeń, bez zbędnych zakładek Plan/Analiza'() {
-    await open();
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }], workouts: [{ id: 'gw', name: 'Trening testowy', items: [] }], currentId: 'g1' })));
     await waitFor(() => !visible('#app-loading'), 'start aplikacji');
     await sleep(500);   // kamera dolatuje do modelu
     const c = $('#scene'), w = win();
@@ -847,7 +854,7 @@ const tests = {
     $('.dlg-ok')?.click();
     await Promise.race([reloaded, sleep(12000)]); hook();
     check(shown, 'nie było ekranu „Wylogowuję…”');
-    await waitFor(() => $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój plan', 'po wylogowaniu „Mój plan” gościa', 10000);
+    await waitFor(() => doc().body?.classList.contains('guest') && doc().body.classList.contains('no-plan'), 'po wylogowaniu – gość bez planu', 10000);
     check(!localStorage.getItem(AUTH), 'sesja została w przeglądarce');
     check(!JSON.stringify(data()).includes('Plan z konta'), 'dane konta zostały w przeglądarce');
     check($('#auth-open').textContent.trim() === 'Zaloguj się', 'nagłówek dalej pokazuje użytkownika');

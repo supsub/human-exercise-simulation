@@ -141,14 +141,14 @@ function guestBlock() {
   for (const fn of needLogin) fn();
   return true;
 }
+// Tryb gościa: bez przykładowego planu – nowa osoba może swobodnie oglądać model i ćwiczenia; własny plan wymaga logowania.
+// Dawniej gość dostawał pusty „Mój plan” z „Trening A” – nietknięty taki plan usuwamy (to, co ktoś już ułożył, zostaje).
+const pristineGuest = (s) => s.plans.length === 1 && s.workouts.length <= 1 && s.workouts.every((w) => !w.items.length) && !(s.sessions ?? []).length
+  && ['Mój plan', 'My plan'].includes(s.plans[0].name);
 export function setGuest(on) {
-  if (guest === on && (!on || store.plans.length)) return;
+  if (guest === on) return;
   guest = on;
-  if (on && !store.plans.length) {
-    const w = emptyWorkout(T('Trening A')), p = emptyPlan(T('Mój plan'), [w.id]);
-    store = { plans: [p], workouts: [w], sessions: store.sessions ?? [], active: [], currentId: p.id };
-    focusId = null;
-  }
+  if (on && pristineGuest(store)) { store = { plans: [], workouts: [], sessions: [], active: [], currentId: null }; focusId = null; }
   if (started) render();
 }
 const contentJSON = () => JSON.stringify({ plans: store.plans, workouts: store.workouts, sessions: store.sessions ?? [], active: store.active ?? [] });
@@ -212,6 +212,10 @@ function render() {
     focusId = null;
     ui.select.innerHTML = '';
     analysis = analyzePlan(emptyPlan(), []);
+    // bez planu można przeglądać ćwiczenia (np. gość): lista i szczegóły ćwiczenia działają, tylko bez dodawania
+    if (selected) renderDetailTop();
+    syncTabs();
+    if (!ui.browse.hidden && !ui.panel.hidden) renderList();
     save();
     return;
   }
@@ -528,7 +532,17 @@ function applyFix(f, p) {
 
 // ---------- Panel: lista ćwiczeń ----------
 const listTitle = () => (browseMuscle ? `${T('Ćwiczenia na:')} ${MUSCLE_BY_ID[browseMuscle].name}` : browseSession ? `${T('Dodaj do treningu')} – ${dateLabel(browseSession.date)}`
-  : `${T('Dodaj ćwiczenie')} – ${workout(browseId).name}`);
+  : browseId && workout(browseId) ? `${T('Dodaj ćwiczenie')} – ${workout(browseId).name}` : T('Ćwiczenia'));
+// przeglądanie katalogu bez dodawania (np. gość albo brak planu)
+function openCatalog() {
+  browseMuscle = null; browseSession = null; browseId = null; focusId = null;
+  deselect();
+  ui.search.value = '';
+  ui.panel.hidden = false; ui.browse.hidden = false; ui.detail.hidden = true;
+  ui.panelTitle.textContent = listTitle();
+  flyCamera(...PLAN_CAMERA);
+  render();
+}
 function openBrowseSession(ses) {
   browseMuscle = null; browseId = null; browseSession = ses;
   deselect();
@@ -729,7 +743,7 @@ function renderDetailTop() {
         ? inWorkout(ex.id, focusId)
           ? `<div class="d-impact">✓ ${T('Już jest w:')} <b>${esc(workout(focusId).name)}</b> (${fmtSets(ex, inWorkout(ex.id, focusId))}). ${T('Chcesz więcej pracy? Zwiększ liczbę serii.')}</div>`
           : `<button class="d-add-btn">+ ${T('Dodaj do:')} ${esc(workout(focusId).name)}</button><div class="d-impact">${impact}</div>`
-        : `<div class="d-impact">${T('Aby dodać, kliknij trening w planie.')}</div>`}
+        : `<div class="d-impact">${plan() ? T('Aby dodać, kliknij trening w planie.') : T('Aby dodać ćwiczenie do planu, utwórz plan.')}</div>`}
       ${inPlan.length ? `<div class="d-impact muted">${T('Już w treningach:')} ${inPlan.join(', ')}</div>` : ''}
     </div>`;
   // telefon: dodawanie na stałym pasku na dole (zamiast powtarzać je nad każdą sekcją)
@@ -970,6 +984,7 @@ ui.deleteBtn.onclick = async () => {
   render();
 };
 ui.createBtn.onclick = () => ui.newBtn.onclick();
+document.getElementById('plan-browse').onclick = openCatalog;
 ui.workoutNew.onclick = async () => {
   const name = await askText(T('Nowy trening'), `${T('Trening')} ${LETTERS[store.workouts.length] ?? ''}`.trim(), { ok: T('Utwórz'), text: T('Np. „FBW A”, „Push”, „Nogi”.') });
   if (!name) return;

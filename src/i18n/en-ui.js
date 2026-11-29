@@ -1,6 +1,10 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "Ćwiczenia": "Exercises",
+  "Aby dodać ćwiczenie do planu, utwórz plan.": "To add an exercise to a plan, create a plan.",
+  "Możesz też po prostu poznać ćwiczenia: stuknij mięsień na modelu albo przejrzyj listę – każde ma animację, typowe błędy i pracujące mięśnie.": "Or just explore the exercises: tap a muscle on the model or browse the list – each one has an animation, common mistakes and the muscles it works.",
+  "🔍 Przeglądaj ćwiczenia": "🔍 Browse exercises",
   "Uwaga: od {d} kalendarz realizowałby „{a}” zamiast „{b}”.": "Note: from {d} the calendar would follow “{a}” instead of “{b}”.",
   "Dni z zapisanym treningiem na koncie: {n} – zostaje ten z konta.": "Days with a workout already logged in your account: {n} – the account's one stays.",
   "Dodaj z kalendarzem": "Add with calendar",
