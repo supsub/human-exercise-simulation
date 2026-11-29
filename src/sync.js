@@ -3,8 +3,9 @@ import { DB } from './config.js';
 import { VERSION, BUILT } from './version.js';
 import * as planner from './plan/planView.js';
 import { getSex, setSex, onSex } from './sex.js';
-import { askConfirm } from './dialog.js';
-import { t, LANG, setLang } from './i18n.js';
+import { askConfirm, askChoice } from './dialog.js';
+import { t, LANG, setLang, dayMonth } from './i18n.js';
+const parseIso = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 
 // Konto i synchronizacja planów między urządzeniami (Supabase: logowanie Google, tabela user_data;
 // link w mailu tylko na lokalnej bazie testowej – maile w podglądzie Mailpit).
@@ -83,15 +84,20 @@ function guestContent(local) {
   const plans = local.plans.filter(has);
   return plans.length ? plans : null;
 }
-function withGuest(remote, local, plans) {
-  const out = { ...remote, plans: [...remote.plans], workouts: [...remote.workouts], sessions: mergeSessions(remote.sessions, local.sessions) };
+// Dołączenie planu gościa do konta. Nic z konta nie jest nadpisywane po cichu:
+//  – zapisany trening z konta wygrywa: trening gościa z dnia, w którym na koncie już jest zapis, jest pomijany,
+//  – kalendarz (od kiedy realizowany plan) – tylko gdy calendar = true; zmiany planu konta pokazujemy wcześniej w pytaniu.
+function withGuest(remote, local, plans, calendar = true) {
+  const taken = new Set((remote.sessions ?? []).map((x) => x.date));
+  const guestSes = (local.sessions ?? []).filter((x) => !taken.has(x.date));
+  const out = { ...remote, plans: [...remote.plans], workouts: [...remote.workouts], sessions: mergeSessions(remote.sessions, guestSes) };
   const pNames = new Set(out.plans.map((p) => p.name)), wNames = new Set(out.workouts.map((w) => w.name)), wIds = new Set(out.workouts.map((w) => w.id));
   // ta sama nazwa co na koncie → dopisek, żeby się nie myliło („Mój plan (bez logowania)”)
   const name = (n, set) => { let x = n, k = 1; while (set.has(x)) x = t('{name} (bez logowania)', { name: n }) + (k++ > 1 ? ` ${k - 1}` : ''); set.add(x); return x; };
-  const added = [];
+  const added = [], names = {};
   for (const p of plans) {
     const np = { ...p, name: name(p.name, pNames) };
-    out.plans.push(np); added.push(np.id);
+    out.plans.push(np); added.push(np.id); names[np.id] = np.name;
     for (const id of p.variants) {
       const w = local.workouts.find((x) => x.id === id);
       if (w && !wIds.has(w.id)) { out.workouts.push({ ...w, name: name(w.name, wNames) }); wIds.add(w.id); }
@@ -100,21 +106,40 @@ function withGuest(remote, local, plans) {
   // kalendarz gościa: „realizuję plan X od dnia…” dla dołączonych planów – na wspólną oś czasu z kontem
   // (ten sam dzień startu → wygrywa plan gościa; np. konto: A od 1.11, gość: Mój plan od 25.11 → do 24.11 A, potem Mój plan)
   const mine = (local.active ?? []).filter((x) => added.includes(x.planId));
-  const byFrom = new Map((remote.active ?? []).map((x) => [x.from, x]));
-  for (const x of mine) byFrom.set(x.from, { planId: x.planId, from: x.from });
-  out.active = [...byFrom.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
-  return { data: out, added };
+  const acc = [...(remote.active ?? [])].sort((a, b) => (a.from < b.from ? -1 : 1));
+  // co zmieniłoby się w kalendarzu konta: od dnia startu planu gościa zamiast planu, który konto realizowało wtedy
+  const changes = mine.map((x) => ({ from: x.from, guest: names[x.planId], was: remote.plans.find((p) => p.id === acc.filter((a) => a.from <= x.from).at(-1)?.planId)?.name }))
+    .filter((c) => c.was);
+  if (calendar) {
+    const byFrom = new Map(acc.map((x) => [x.from, x]));
+    for (const x of mine) byFrom.set(x.from, { planId: x.planId, from: x.from });
+    out.active = [...byFrom.values()].sort((a, b) => (a.from < b.from ? -1 : 1));
+  }
+  return { data: out, added, changes, kept: (local.sessions ?? []).length - guestSes.length, calendar: mine.length > 0 };
 }
 async function offerGuest(local) {
   const plans = guestContent(local);
   if (!plans || !user || leaving) return;
   const exs = plans.reduce((n, p) => n + p.variants.reduce((m, id) => m + (local.workouts.find((w) => w.id === id)?.items.length ?? 0), 0), 0);
-  const ok = await askConfirm(t('Dodać plan ułożony bez logowania?'),
-    t('Na koncie masz już plany. Plan „{name}” ({n} ćw.), ułożony przed zalogowaniem, możesz dodać do konta – inaczej zostanie pominięty.', { name: plans.map((p) => p.name).join('”, „'), n: exs }),
-    { ok: t('Dodaj do konta'), cancel: t('Pomiń'), danger: false });
-  if (!ok || !user || leaving) return;
-  const cur = planner.getData();
-  const { data, added } = withGuest({ plans: cur.plans, workouts: cur.workouts, sessions: cur.sessions ?? [], active: cur.active ?? [] }, local, plans);
+  const acc = () => { const c = planner.getData(); return { plans: c.plans, workouts: c.workouts, sessions: c.sessions ?? [], active: c.active ?? [] }; };
+  const preview = withGuest(acc(), local, plans);
+  const head = t('Na koncie masz już plany. Plan „{name}” ({n} ćw.), ułożony przed zalogowaniem, możesz dodać do konta – inaczej zostanie pominięty.', { name: plans.map((p) => p.name).join('”, „'), n: exs });
+  const warn = [
+    ...preview.changes.map((c) => t('Uwaga: od {d} kalendarz realizowałby „{a}” zamiast „{b}”.', { d: dayMonth(parseIso(c.from)), a: c.guest, b: c.was })),
+    ...(preview.kept ? [t('Dni z zapisanym treningiem na koncie: {n} – zostaje ten z konta.', { n: preview.kept })] : []),
+  ];
+  let mode;
+  if (preview.changes.length) {
+    // dołączenie zmieniłoby kalendarz konta – pokazujemy to i dajemy wybór
+    mode = await askChoice(t('Dodać plan ułożony bez logowania?'), `${head}\n\n${warn.join('\n')}`,
+      { ok: t('Dodaj z kalendarzem'), alt: t('Dodaj bez zmiany kalendarza'), cancel: t('Pomiń') });
+  } else {
+    const yes = await askConfirm(t('Dodać plan ułożony bez logowania?'), warn.length ? `${head}\n\n${warn.join('\n')}` : head,
+      { ok: t('Dodaj do konta'), cancel: t('Pomiń'), danger: false });
+    mode = yes ? 'ok' : null;
+  }
+  if (!mode || !user || leaving) return;
+  const { data, added } = withGuest(acc(), local, plans, mode === 'ok');
   planner.setData(data);
   planner.selectPlan(added[0]);
   push(true);

@@ -1,6 +1,10 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "Uwaga: od {d} kalendarz realizowałby „{a}” zamiast „{b}”.": "Note: from {d} the calendar would follow “{a}” instead of “{b}”.",
+  "Dni z zapisanym treningiem na koncie: {n} – zostaje ten z konta.": "Days with a workout already logged in your account: {n} – the account's one stays.",
+  "Dodaj z kalendarzem": "Add with calendar",
+  "Dodaj bez zmiany kalendarza": "Add without changing the calendar",
   "Dodać plan ułożony bez logowania?": "Add the plan you made before signing in?",
   "Na koncie masz już plany. Plan „{name}” ({n} ćw.), ułożony przed zalogowaniem, możesz dodać do konta – inaczej zostanie pominięty.": "Your account already has plans. The plan “{name}” ({n} ex.), made before you signed in, can be added to your account – otherwise it will be skipped.",
   "Dodaj do konta": "Add to account",

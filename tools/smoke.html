@@ -958,27 +958,34 @@ const tests = {
     check(gw?.items.length === 2 && gw.name === 'Konto A (bez logowania)', `treningi planu gościa nie przeszły na konto: ${JSON.stringify(gw)}`);
     check($('#plan-select').selectedOptions[0]?.textContent === 'Plan z konta (bez logowania)', 'dołączony plan nie jest wybrany');
   },
-  async 'logowanie na konto z planami: „Dodaj do konta” przenosi też kalendarz gościa (od kiedy realizowany plan, zapisane treningi)'() {
-    const srv = fakeServer();
+  async 'logowanie na konto z planami: plan gościa zmieniłby kalendarz konta – ostrzeżenie i wybór (z kalendarzem / bez), treningi z konta nietknięte'() {
     const ago = (n) => isoOf(new Date(Date.now() - n * 864e5));
-    srv.row = { data: jsonb({ ...ACCOUNT, v: 4, active: [{ planId: 'p1', from: ago(30) }], sessions: [], settings: { sex: 'm' } }), updated_at: 't1' };
-    await open(() => {
-      localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }],
-        workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'squat', sets: 3, reps: 10 }] }], currentId: 'g1',
-        active: [{ planId: 'g1', from: ago(5) }],
-        sessions: [{ id: 'gs', date: ago(2), planId: 'g1', workoutId: 'gw', name: 'Trening A', finished: true, upd: 5, planned: [{ exId: 'squat', sets: 3, reps: 10 }], items: [{ exId: 'squat', sets: [{ reps: 10, kg: null, done: true }] }] }] }));
-      localStorage.setItem(AUTH + '-code-verifier', JSON.stringify('weryfikator'));
-    }, srv.mock, '?code=kod-z-google');
-    await waitFor(() => /bez logowania/.test($('.dlg-back')?.textContent ?? ''), 'pytanie o plan ułożony bez logowania');
-    $('.dlg-ok').click();
-    await waitFor(() => srv.row?.data.plans.some((p) => p.id === 'g1'), 'plan gościa na koncie');
-    const act = srv.row.data.active ?? [];
-    check(act.some((x) => x.planId === 'p1' && x.from === ago(30)) && act.some((x) => x.planId === 'g1' && x.from === ago(5)), `kalendarz gościa (plan od dnia) nie przeszedł na konto: ${JSON.stringify(act)}`);
-    check((srv.row.data.sessions ?? []).some((x) => x.id === 'gs'), 'zapisany trening gościa nie przeszedł na konto');
-    // kalendarz: dziś – plan gościa, 10 dni temu – plan z konta
-    $('#mobile-tabs [data-tab="calendar"]').click();
-    await waitFor(() => $('.cal-plan-now'), 'kalendarz');
-    check(/Mój plan|bez logowania/.test($('.cal-plan-now').textContent), `realizowany dziś plan to nie plan gościa: ${$('.cal-plan-now').textContent}`);
+    const ses = (id, date, name, upd) => ({ id, date, planId: id === 'acc' ? 'p1' : 'g1', workoutId: id === 'acc' ? 'w1' : 'gw', name, finished: true, upd, planned: [], items: [{ exId: 'squat', sets: [{ reps: 10, kg: null, done: true }] }] });
+    const run = async (button) => {
+      const srv = fakeServer();
+      srv.row = { data: jsonb({ ...ACCOUNT, v: 4, active: [{ planId: 'p1', from: ago(30) }], sessions: [ses('acc', ago(2), 'Konto A', 1)], settings: { sex: 'm' } }), updated_at: 't1' };
+      await open(() => {
+        localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] }],
+          workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'squat', sets: 3, reps: 10 }] }], currentId: 'g1',
+          active: [{ planId: 'g1', from: ago(5) }], sessions: [ses('g2', ago(2), 'Trening A', 9), ses('g3', ago(3), 'Trening A', 9)] }));
+        localStorage.setItem(AUTH + '-code-verifier', JSON.stringify('weryfikator'));
+      }, srv.mock, '?code=kod-z-google');
+      await waitFor(() => /bez logowania/.test($('.dlg-back')?.textContent ?? ''), 'pytanie o plan ułożony bez logowania');
+      const txt = $('.dlg-back').textContent;
+      check(/Uwaga: od .* kalendarz realizowałby „Mój plan” zamiast „Plan z konta”/.test(txt), `brak ostrzeżenia o zmianie kalendarza konta: ${txt}`);
+      check(/zapisanym treningiem na koncie: 1/.test(txt), `brak informacji o dniu z treningiem na koncie: ${txt}`);
+      check($('.dlg-alt') && /bez zmiany kalendarza/.test($('.dlg-alt').textContent), 'brak wyboru „Dodaj bez zmiany kalendarza”');
+      $(button).click();
+      await waitFor(() => srv.row?.data.plans.some((p) => p.id === 'g1'), 'plan gościa na koncie');
+      const d = srv.row.data;
+      check(d.sessions.find((x) => x.date === ago(2))?.id === 'acc' && !d.sessions.some((x) => x.id === 'g2'), `trening z konta nadpisany treningiem gościa: ${JSON.stringify(d.sessions.map((x) => [x.id, x.date]))}`);
+      check(d.sessions.some((x) => x.id === 'g3'), 'trening gościa z wolnego dnia nie przeszedł na konto');
+      return d;
+    };
+    const withCal = await run('.dlg-ok');
+    check(withCal.active.some((x) => x.planId === 'g1' && x.from === ago(5)) && withCal.active.some((x) => x.planId === 'p1'), `„Dodaj z kalendarzem” – kalendarz gościa nie przeszedł: ${JSON.stringify(withCal.active)}`);
+    const noCal = await run('.dlg-alt');
+    check(noCal.active.length === 1 && noCal.active[0].planId === 'p1', `„bez zmiany kalendarza” zmieniło kalendarz konta: ${JSON.stringify(noCal.active)}`);
   },
   async 'logowanie na konto z planami: pusty domyślny plan gościa – bez pytania i bez dołączania'() {
     const srv = fakeServer();

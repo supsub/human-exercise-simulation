@@ -694,3 +694,10 @@ body.guest .guest-bar { display: block; }
 .alt-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .alt-line.none { opacity: .45; }
 .alt-hint { grid-row: span 3; white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; align-self: center; }
+
+/* okno z trzema wyjściami (np. „Dodaj z kalendarzem” / „Dodaj bez zmiany kalendarza” / „Pomiń”) */
+.dlg-text { white-space: pre-line; }
+.dlg-btns.three { flex-wrap: wrap; }
+.dlg-btns.three button { flex: 1 1 auto; }
+.dlg-alt { background: none; border: 1px solid var(--accent); color: var(--text); }
+@media (max-width: 760px) { .dlg-btns.three { flex-direction: column-reverse; } .dlg-btns.three button { width: 100%; } }
