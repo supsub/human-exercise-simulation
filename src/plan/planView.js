@@ -650,7 +650,7 @@ function cameraFor(anim, pos = anim.cameraPosition) {
   return [pos.map((v, i) => tg[i] + (v - tg[i]) * 1.3), tg];
 }
 
-function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false } = {}) {
+function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid = null, keepPanel = false, keepSec = false } = {}) {
   // alts: true – zamienniki tego ćwiczenia; ćwiczenie – podgląd zamiennika, lista zostaje przy oryginale
   if (editKey && !editKey.endsWith(':' + ex.id)) editKey = null;   // rozwinięty panel w planie należy do innego ćwiczenia
   if (alts || selected?.ex !== ex) { altsOpen = !!alts; altBase = alts === true ? ex : alts || null; }
@@ -669,7 +669,8 @@ function selectExercise(ex, from, { t = null, mistake = null, alts = false, wid 
   ui.detail.hidden = false;
   ui.detail.classList.toggle('from-plan', from === 'plan');
   ui.detail.dataset.anim = anim?.id ?? '';   // który ruch pokazuje model (np. wariant z obciążeniem) – też dla testów
-  showSection('info');
+  // przeglądanie zamienników: zostajemy w tej samej sekcji (np. „Mięśnie”), żeby porównywać
+  showSection((alts && alts !== true) || keepSec ? ui.detail.dataset.sec || 'info' : 'info');
   ui.panelTitle.textContent = from === 'list' ? listTitle() : phone() ? ex.name : 'Ćwiczenie';
   ui.pbName.textContent = ex.name;
   controls.autoRotate = !anim; // bez animacji model się obraca, żeby było widać też mięśnie z tyłu
@@ -762,24 +763,45 @@ function replaceExercise(ex, alt) {
   }
   selectExercise(alt, selected.from, { wid: selected.wid });
 }
+// różnice w pracy mięśni między ćwiczeniami – po grupach (dla laika): { more: [grupy], less: [grupy] }
+function muscleDiff(a, b) {
+  const byGroup = (ex) => { const g = {}; for (const [id, v] of Object.entries(ex.muscles)) { const k = MUSCLE_BY_ID[id]?.group; if (k) g[k] = Math.max(g[k] ?? 0, v); } return g; };
+  const A = byGroup(a), B = byGroup(b), d = [...new Set([...Object.keys(A), ...Object.keys(B)])].map((k) => [k, (B[k] ?? 0) - (A[k] ?? 0)]);
+  const pick = (f) => d.filter(([, v]) => f(v)).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 3).map(([k]) => k);
+  return { more: pick((v) => v >= 0.25), less: pick((v) => v <= -0.25) };
+}
+// Zamienniki: pasek do przesuwania palcem (obecne ćwiczenie + zamienniki) i strzałki ‹ ›. Stuknięcie pokazuje zamiennik
+// na modelu, a widok zostaje w tej samej sekcji (np. „Mięśnie”) – łatwo porównać. Pod spodem różnice względem obecnego i „Zamień”.
 function renderAlternatives() {
   ui.dAlts.hidden = !altsOpen;
   if (!altsOpen) { ui.dAlts.innerHTML = ''; return; }
   const base = altBase ?? selected.ex, cur = selected.ex, t = replaceTarget(base);
-  const alts = alternatives(base);
-  ui.dAlts.innerHTML = `
-    <div class="muted small alt-head">Te same mięśnie co <b>${esc(base.name)}</b>. Stuknij, żeby zobaczyć na modelu${t ? `; „Zamień” podmienia ćwiczenie ${t.kind === 'session' ? 'tylko w tym dniu (plan bez zmian)' : `w treningu <b>${esc(t.label)}</b>`}` : ''}.</div>
-    ${cur !== base ? `<button class="link small alt-back">← wróć do: ${esc(base.name)}</button>` : ''}
-    ${alts.map(({ ex: a, sim }) => `<div class="alt-row${a === cur ? ' cur' : ''}" data-id="${a.id}">
-      <div class="alt-main"><b>${esc(a.name)}</b><span class="muted small">${sim >= 0.85 ? 'prawie te same mięśnie' : 'podobne mięśnie'} · ${esc(a.equipment)}${a.equipment !== base.equipment ? ' <span class="alt-eq">inny sprzęt</span>' : ''}</span></div>
-      ${t ? t.has(a.id) ? '<span class="muted small">już jest</span>' : '<button class="alt-swap">Zamień</button>' : ''}
-    </div>`).join('') || '<div class="muted small">Brak ćwiczeń o podobnym działaniu w katalogu.</div>'}`;
-  ui.dAlts.querySelector('.alt-back')?.addEventListener('click', () => selectExercise(base, selected.from, { alts: true }));
-  ui.dAlts.querySelectorAll('.alt-row').forEach((row) => {
-    const a = CATALOG_BY_ID[row.dataset.id];
-    row.onclick = (e) => { if (!e.target.closest('.alt-swap')) selectExercise(a, selected.from, { alts: base }); };
-    row.querySelector('.alt-swap')?.addEventListener('click', () => replaceExercise(base, a));
-  });
+  const alts = alternatives(base), list = [{ ex: base, sim: 1 }, ...alts], at = Math.max(0, list.findIndex((x) => x.ex === cur));
+  const curAlt = list[at];
+  const diff = cur !== base ? muscleDiff(base, cur) : null;
+  ui.dAlts.innerHTML = alts.length ? `
+    <div class="alt-nav">
+      <button class="alt-arrow" data-d="-1" ${at === 0 ? 'disabled' : ''} aria-label="Poprzednie">‹</button>
+      <div class="alt-strip">${list.map(({ ex: a }, k) => `<button class="alt-chip${a === cur ? ' cur' : ''}${k === 0 ? ' base' : ''}" data-id="${a.id}">
+        <b>${esc(a.name)}</b><span>${k === 0 ? 'obecne' : esc(a.equipment)}</span></button>`).join('')}</div>
+      <button class="alt-arrow" data-d="1" ${at === list.length - 1 ? 'disabled' : ''} aria-label="Następne">›</button>
+    </div>
+    <div class="alt-cmp">${cur === base
+      ? `<span class="muted small">Przesuń pasek albo stuknij ›, żeby zobaczyć zamienniki na modelu (${alts.length}).</span>`
+      : `<div class="alt-cmp-txt"><span class="muted small">${curAlt.sim >= 0.85 ? 'Prawie te same mięśnie' : 'Podobne mięśnie'}${cur.equipment !== base.equipment ? ` · <span class="alt-eq">inny sprzęt: ${esc(cur.equipment)}</span>` : ''}</span>
+          ${diff.more.length ? `<span class="alt-more">▲ więcej: ${diff.more.join(', ')}</span>` : ''}
+          ${diff.less.length ? `<span class="alt-less">▼ mniej: ${diff.less.join(', ')}</span>` : ''}
+          ${!diff.more.length && !diff.less.length ? '<span class="small">praktycznie te same proporcje pracy mięśni</span>' : ''}</div>
+        ${t ? t.has(cur.id) ? '<span class="muted small">już jest w treningu</span>' : `<button class="alt-swap" title="Podmień ${esc(base.name)} na to ćwiczenie ${t.kind === 'session' ? '(tylko w tym dniu)' : `w treningu ${esc(t.label)}`}">Zamień</button>` : ''}`}
+    </div>`
+    : '<div class="muted small">Brak ćwiczeń o podobnym działaniu w katalogu.</div>';
+  const go = (a) => selectExercise(a, selected.from, a === base ? { alts: true, keepSec: true } : { alts: base });
+  ui.dAlts.querySelectorAll('.alt-chip').forEach((b) => { b.onclick = () => go(CATALOG_BY_ID[b.dataset.id]); });
+  ui.dAlts.querySelectorAll('.alt-arrow').forEach((b) => { b.onclick = () => { const k = at + +b.dataset.d; if (list[k]) go(list[k].ex); }; });
+  ui.dAlts.querySelector('.alt-swap')?.addEventListener('click', () => replaceExercise(base, cur));
+  // aktywne ćwiczenie widoczne na pasku
+  const c = ui.dAlts.querySelector('.alt-chip.cur'), strip = ui.dAlts.querySelector('.alt-strip');
+  if (c && strip) strip.scrollLeft = c.offsetLeft - (strip.clientWidth - c.offsetWidth) / 2;
 }
 
 // Przełącznik „Masa ciała / + Obciążenie” na modelu – widoczny od razu (także na telefonie, gdy arkusz z opisem jest zamknięty)

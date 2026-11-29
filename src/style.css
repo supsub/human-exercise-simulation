@@ -579,12 +579,6 @@ body.guest .guest-bar { display: block; }
 .alt-toggle { display: block; width: 100%; text-align: left; margin: 8px 0 4px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.04); color: var(--text); font-size: 14px; cursor: pointer; }
 .alt-toggle.on { border-color: var(--accent); background: rgba(79,179,255,.1); }
 .d-alts { margin: 4px 0 10px; display: flex; flex-direction: column; gap: 6px; }
-.alt-head { margin-bottom: 2px; }
-.alt-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.03); cursor: pointer; }
-.alt-row:hover { background: rgba(255,255,255,.06); }
-.alt-row.cur { border-color: var(--accent); background: rgba(79,179,255,.1); }
-.alt-back { align-self: flex-start; }
-.alt-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .alt-eq { color: #f0c04a; }
 .alt-swap { flex: none; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--accent); background: rgba(79,179,255,.15); color: var(--text); font-weight: 600; cursor: pointer; }
 .ses-alt { font-size: 16px; }
@@ -664,3 +658,19 @@ body.guest .guest-bar { display: block; }
 .dlg-ok.danger { background: var(--bad); border-color: var(--bad); color: #1a0707; font-weight: 700; }
 .dlg-ok:disabled { opacity: .45; }
 @media (max-width: 760px) { .dlg-back { place-items: end center; padding: 10px; } .dlg { width: 100%; border-radius: 18px; } .dlg-btns button { flex: 1; padding: 13px; } }
+
+/* zamienniki: pasek do przesuwania + porównanie */
+.alt-nav { display: flex; align-items: stretch; gap: 6px; margin: 2px 0 6px; }
+.alt-arrow { flex: none; width: 34px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font-size: 22px; padding: 0; cursor: pointer; }
+.alt-arrow:disabled { opacity: .3; cursor: default; }
+.alt-strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; padding: 2px; }
+.alt-strip::-webkit-scrollbar { display: none; }
+.alt-chip { flex: none; scroll-snap-align: center; max-width: 170px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.03); color: var(--text); text-align: left; cursor: pointer; }
+.alt-chip b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.alt-chip span { font-size: 11px; color: var(--muted); }
+.alt-chip.base span { color: var(--accent); }
+.alt-chip.cur { border-color: var(--accent); background: rgba(79,179,255,.14); box-shadow: 0 0 0 1px var(--accent); }
+.alt-cmp { display: flex; align-items: center; gap: 8px; min-height: 36px; margin-bottom: 8px; }
+.alt-cmp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.alt-more { color: #ffb36b; }
+.alt-less { color: #7fbfff; }

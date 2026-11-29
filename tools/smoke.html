@@ -311,12 +311,12 @@ const tests = {
     $('#plan-days [data-ex="leg_press"] .item-row').click();
     await waitFor(() => $('.alt-toggle'), 'przycisk „Zamienniki”');
     $('.alt-toggle').click();
-    await waitFor(() => doc().querySelectorAll('#d-alts .alt-row').length >= 3, 'lista zamienników');
-    check(/Przysiad/.test($('#d-alts').textContent) && !/Wyciskanie/.test($('#d-alts').textContent), 'zamienniki suwnicy nie są na nogi');
-    $('#d-alts .alt-row[data-id="goblet_squat"]').click();
+    await waitFor(() => doc().querySelectorAll('#d-alts .alt-chip').length >= 4, 'pasek zamienników');
+    check(/Przysiad/.test($('#d-alts .alt-strip').textContent) && !/Wyciskanie/.test($('#d-alts .alt-strip').textContent), 'zamienniki suwnicy nie są na nogi');
+    $('#d-alts .alt-chip[data-id="goblet_squat"]').click();
     await waitFor(() => /Goblet/.test($('#pb-name')?.textContent ?? ''), 'podgląd zamiennika na modelu');
-    check($('#d-alts .alt-row.cur[data-id="goblet_squat"]') && $('.alt-back'), 'podgląd zamiennika zgubił listę');
-    $('#d-alts .alt-row[data-id="goblet_squat"] .alt-swap').click();
+    check($('#d-alts .alt-chip.cur[data-id="goblet_squat"]') && $('#d-alts .alt-chip.base[data-id="leg_press"]'), 'podgląd zamiennika zgubił listę');
+    $('#d-alts .alt-swap').click();
     await waitFor(() => data()?.workouts[0].items[1].exId === 'goblet_squat', 'zamiana w treningu planu');
     check(data().workouts[0].items[1].sets === 3, 'zamiana zmieniła liczbę serii');
     // trening dnia: ⇄ przy wyciskaniu → „Zamień” podmienia tylko w tym dniu
@@ -327,8 +327,10 @@ const tests = {
     $('.cal-start').click();
     await waitFor(() => $('.ses-ex.open .ses-alt'), 'przycisk ⇄ w treningu');
     $('.ses-ex.open .ses-alt').click();
-    await waitFor(() => $('#d-alts .alt-row[data-id="db_bench"] .alt-swap'), 'zamienniki wyciskania w treningu dnia');
-    $('#d-alts .alt-row[data-id="db_bench"] .alt-swap').click();
+    await waitFor(() => $('#d-alts .alt-chip[data-id="db_bench"]'), 'zamienniki wyciskania w treningu dnia');
+    $('#d-alts .alt-chip[data-id="db_bench"]').click();
+    await waitFor(() => $('#d-alts .alt-chip.cur[data-id="db_bench"]') && $('#d-alts .alt-swap'), 'podgląd hantli z „Zamień”');
+    $('#d-alts .alt-swap').click();
     await waitFor(() => data().sessions?.[0]?.items[0].exId === 'db_bench', 'zamiana w treningu dnia');
     check(data().workouts[0].items[0].exId === 'bench', 'zamiana w treningu dnia zmieniła plan');
     await waitFor(() => /hantli/.test($('.ses-ex').textContent), 'trening dnia pokazuje zamiennik');
@@ -478,6 +480,26 @@ const tests = {
     await waitFor(() => $('#plan-days .ie-del'), 'panel desky (2)');
     $('#plan-days .ie-del').click();
     await waitFor(() => it().length === 1 && !$('#plan-days [data-ex="plank"]'), 'usunięcie z treningu');
+  },
+  async 'zamienniki przy mięśniach: przeskakiwanie strzałką zostaje w sekcji „Mięśnie”, widać różnice'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => $('#plan-days [data-ex="bench"] .item-row'), 'plan');
+    $('#plan-days [data-ex="bench"] .item-row').click();
+    await waitFor(() => visible('#pb-chips'), 'pasek ćwiczenia');
+    $('#pb-chips [data-sec="muscles"]').click();
+    await waitFor(() => $('#picker-detail').dataset.sec === 'muscles' && $('.alt-toggle'), 'sekcja „Mięśnie”');
+    $('.alt-toggle').click();
+    await waitFor(() => $('#d-alts .alt-chip.cur.base'), 'pasek zamienników z obecnym ćwiczeniem');
+    $('#d-alts .alt-arrow[data-d="1"]').click();
+    await waitFor(() => !/Wyciskanie sztangi/.test($('#pb-name').textContent) && $('#d-alts .alt-chip.cur:not(.base)'), 'strzałka › przeskakuje na zamiennik');
+    check($('#picker-detail').dataset.sec === 'muscles', `po przeskoczeniu na zamiennik sekcja zmieniła się na „${$('#picker-detail').dataset.sec}”`);
+    $('#d-alts .alt-chip[data-id="dips"]').click();
+    await waitFor(() => /poręczach/.test($('#pb-name').textContent), 'dipy na modelu');
+    check(/więcej: .*Tył ramienia/.test($('#d-alts .alt-more')?.textContent ?? ''), `brak różnicy „więcej: Tył ramienia” przy dipach: ${$('#d-alts .alt-cmp')?.textContent}`);
+    check($('#picker-detail').dataset.sec === 'muscles', 'stuknięcie zamiennika zmieniło sekcję');
+    $('#d-alts .alt-chip.base').click();
+    await waitFor(() => /Wyciskanie sztangi/.test($('#pb-name').textContent) && $('#picker-detail').dataset.sec === 'muscles', 'powrót do obecnego, dalej „Mięśnie”');
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
