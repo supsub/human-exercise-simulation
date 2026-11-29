@@ -132,7 +132,7 @@ input:focus { border-color: var(--accent); }
 .day-meta { margin-left: auto; color: var(--muted); font-size: 12px; }
 .day-items { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .day-items:empty { display: none; }
-.item { display: grid; grid-template-columns: 1fr 46px 10px 46px 12px 26px; gap: 4px; align-items: center; font-size: 13px;
+.item { display: grid; grid-template-columns: 22px 1fr 46px 10px 46px 12px 26px; gap: 4px; align-items: center; font-size: 13px;
   padding: 2px 4px; margin: 0 -4px; border-radius: 7px; cursor: pointer; }
 .item:hover { background: rgba(255,255,255,.05); }
 .item.selected { background: rgba(79,179,255,.16); box-shadow: inset 2px 0 0 var(--accent); }
@@ -621,3 +621,31 @@ body.guest .guest-bar { display: block; }
 @media (max-width: 760px) {
   .load-switch { left: 8px; transform: none; bottom: auto; top: calc(var(--nav) + 8px); align-items: flex-start; z-index: 24; }
 }
+
+/* zmiana kolejności ćwiczeń przeciąganiem */
+.item .drag { align-self: stretch; min-height: 26px; cursor: grab; touch-action: none; user-select: none; border-radius: 6px; margin-left: -2px; font-size: 0; color: transparent;
+  --dot: rgba(160,172,192,.75); background: radial-gradient(circle, var(--dot) 1.4px, transparent 1.7px) center / 6px 6px no-repeat;
+  background-size: 6px 6px; background-image: radial-gradient(circle, var(--dot) 1.4px, transparent 1.7px); background-repeat: repeat; background-origin: content-box; padding: 6px 5px; box-sizing: border-box; background-clip: content-box; }
+.item .drag:hover { --dot: var(--text); background-color: rgba(255,255,255,.06); }
+.item.dragging { position: relative; z-index: 5; background: #22304a; box-shadow: 0 8px 22px rgba(0,0,0,.45), 0 0 0 1px var(--accent); transition: box-shadow .15s, background .15s; cursor: grabbing; }
+.item.dragging .drag { cursor: grabbing; --dot: var(--accent); }
+.sorting .item:not(.dragging) { pointer-events: none; }
+.sorting { user-select: none; }
+@media (max-width: 760px) { .item .drag { min-height: 36px; padding: 9px 5px; } }
+
+/* okna dialogowe aplikacji (src/dialog.js) zamiast systemowych */
+.dlg-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(5,8,14,.55); backdrop-filter: blur(3px); opacity: 0; transition: opacity .14s; }
+.dlg-back.in { opacity: 1; }
+.dlg-back.out { opacity: 0; }
+.dlg { width: min(380px, 100%); background: var(--panel, #141b28); border: 1px solid var(--border); border-radius: 16px; padding: 18px 18px 14px; box-shadow: 0 18px 50px rgba(0,0,0,.55); transform: translateY(10px) scale(.97); transition: transform .16s cubic-bezier(.2,.8,.3,1); }
+.dlg-back.in .dlg { transform: none; }
+.dlg-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+.dlg-text { color: var(--muted); font-size: 14px; line-height: 1.4; margin-bottom: 10px; }
+.dlg-input { width: 100%; box-sizing: border-box; padding: 11px 12px; font-size: 16px; border-radius: 10px; margin: 4px 0 12px; }
+.dlg-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.dlg-btns button { padding: 10px 16px; font-size: 15px; border-radius: 10px; }
+.dlg-ok:not(.danger) { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 700; }
+.dlg-cancel { background: none; border: 1px solid var(--border); color: var(--text); }
+.dlg-ok.danger { background: var(--bad); border-color: var(--bad); color: #1a0707; font-weight: 700; }
+.dlg-ok:disabled { opacity: .45; }
+@media (max-width: 760px) { .dlg-back { place-items: end center; padding: 10px; } .dlg { width: 100%; border-radius: 18px; } .dlg-btns button { flex: 1; padding: 13px; } }

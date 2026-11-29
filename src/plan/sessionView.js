@@ -3,6 +3,7 @@
 // Plan jest tylko podpowiedzią; zapis to to, co się naprawdę wydarzyło.
 // Sesja: { id, date: 'RRRR-MM-DD', planId, workoutId, name, items: [{ exId, sets: [{ reps, kg, done }] }], planned: [{ exId, sets, reps }], finished, upd }
 import { parseDate } from './analysis.js';
+import { askConfirm } from '../dialog.js';
 import { CATALOG_BY_ID, isTime, loadOf, addLoadHint, defaultAmount, amountRange, fmtAmount } from './catalog.js';
 
 const WEEKDAYS = ['poniedziałek', 'wtorek', 'środa', 'czwartek', 'piątek', 'sobota', 'niedziela'];
@@ -128,7 +129,7 @@ export function renderSession(el, ctx) {
   }; });
   // „Zakończ trening” – powrót do kalendarza, kafelek dnia z animacją „wykonany” (planView); „Wznów” – zostajemy w treningu
   el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; s.upd = Date.now(); if (s.finished && ctx.onFinished) ctx.onFinished(); else change(); };
-  el.querySelector('.ses-remove').onclick = () => { if (confirm(`Usunąć zapis treningu z dnia ${dateLabel(s.date)}?`)) ctx.onDelete(); };
+  el.querySelector('.ses-remove').onclick = async () => { if (await askConfirm('Usunąć zapis treningu?', `Z dnia: ${dateLabel(s.date)}. Serie i ciężary z tego dnia przepadną.`)) ctx.onDelete(); };
   el.querySelectorAll('.ses-ex').forEach((box) => {
     const i = +box.dataset.i, it = s.items[i], ex = CATALOG_BY_ID[it.exId];
     // nagłówek: rozwiń to ćwiczenie (poprzednie się zwija) albo zwiń rozwinięte

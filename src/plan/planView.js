@@ -7,6 +7,8 @@ import { createPlayer } from '../player.js';
 import { createFigure } from '../figure.js';
 import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf, addLoadHint } from './catalog.js';
 import { renderCalendar, celebrateDay } from './calendarView.js';
+import { sortable } from './reorder.js';
+import { askText, askConfirm } from '../dialog.js';
 import { renderSession, sessionFromWorkout, newSet, lastKg, dateLabel, weighted } from './sessionView.js';
 import { DAYS, isoDate, parseDate, mondayOf, plannedOn, buildSchedule, worse, analyzePlan, emptyPlan, emptyWorkout, exampleData, migrateV1, volumeStatus, OPTIMAL_WEEKLY, LETTERS, WORKOUT_COLORS } from './analysis.js';
 
@@ -354,14 +356,14 @@ function renderWorkouts(p) {
       render();
     };
     card.querySelector('.switch').addEventListener('click', (e) => e.stopPropagation());
-    card.querySelector('.w-rename').onclick = (e) => {
+    card.querySelector('.w-rename').onclick = async (e) => {
       e.stopPropagation();
-      const name = prompt('Nazwa treningu:', w.name);
-      if (name?.trim()) { w.name = name.trim(); render(); }
+      const name = await askText('Nazwa treningu', w.name);
+      if (name) { w.name = name; render(); }
     };
-    card.querySelector('.w-del').onclick = (e) => {
+    card.querySelector('.w-del').onclick = async (e) => {
       e.stopPropagation();
-      if (!confirm(`Usunąć trening „${w.name}”? Zniknie ze wszystkich planów.`)) return;
+      if (!await askConfirm(`Usunąć trening „${w.name}”?`, 'Zniknie ze wszystkich planów. Zapisane treningi w kalendarzu zostaną.')) return;
       store.workouts = store.workouts.filter((x) => x !== w);
       for (const pl of store.plans) { if (pl.variants.includes(w.id)) pl.order = null; pl.variants = pl.variants.filter((id) => id !== w.id); }
       render();
@@ -377,6 +379,7 @@ function renderWorkouts(p) {
       row.dataset.ex = ex.id;
       row.title = 'Kliknij, aby zobaczyć ćwiczenie';
       row.innerHTML = `
+        <span class="drag" title="Przeciągnij, aby zmienić kolejność" aria-label="Zmień kolejność">⋮⋮</span>
         <span class="item-name">${esc(ex.name)}</span>
         <input type="number" min="1" max="10" value="${it.sets}" title="Serie"> <span class="x">×</span>
         <input type="number" min="${amountRange(ex).min}" max="${amountRange(ex).max}" step="${amountRange(ex).step}" value="${it.reps}" title="${isTime(ex) ? 'Sekundy na serię' : ex.repsLabel ? `Ilość (${ex.repsLabel})` : 'Powtórzenia'}"><span class="x unit">${isTime(ex) ? 's' : ''}</span>
@@ -389,6 +392,8 @@ function renderWorkouts(p) {
       row.onclick = (e) => { e.stopPropagation(); selected?.ex === ex ? closePanel() : selectExercise(ex, 'plan', { wid: w.id }); };
       list.appendChild(row);
     });
+    // kolejność ćwiczeń: przeciąganie za uchwyt ⋮⋮
+    sortable(list, { item: '.item', handle: '.drag', onMove: (from, to) => { const [m] = w.items.splice(from, 1); w.items.splice(to, 0, m); render(); } });
     const add = document.createElement('button');
     add.className = 'add-ex';
     add.textContent = '+ Dodaj ćwiczenie';
@@ -870,33 +875,33 @@ window.addEventListener('keydown', (e) => {
 
 // ---------- Zarządzanie planami i treningami ----------
 ui.select.onchange = () => { store.currentId = ui.select.value; focusId = null; render(); };
-ui.newBtn.onclick = () => {
+ui.newBtn.onclick = async () => {
   if (guestBlock()) return;
-  const name = prompt('Nazwa nowego planu:', 'Mój plan');
+  const name = await askText('Nowy plan', 'Mój plan', { ok: 'Utwórz', text: 'Jak nazwać plan?' });
   if (!name) return;
-  const p = emptyPlan(name.trim());
+  const p = emptyPlan(name);
   store.plans.push(p);
   store.currentId = p.id;
   focusId = null;
   render();
 };
-ui.renameBtn.onclick = () => {
-  const name = prompt('Nowa nazwa planu:', plan().name);
-  if (name) { plan().name = name.trim(); render(); }
+ui.renameBtn.onclick = async () => {
+  const name = await askText('Nazwa planu', plan().name);
+  if (name) { plan().name = name; render(); }
 };
-ui.deleteBtn.onclick = () => {
+ui.deleteBtn.onclick = async () => {
   if (guestBlock()) return;
-  if (!confirm(`Usunąć plan „${plan().name}”? Treningi zostaną (można ich użyć w innych planach).`)) return;
+  if (!await askConfirm(`Usunąć plan „${plan().name}”?`, 'Treningi zostaną – można ich użyć w innych planach.')) return;
   store.plans = store.plans.filter((p) => p.id !== store.currentId);
   store.currentId = store.plans[0]?.id ?? null;
   if (!store.plans.length) userEmptied = true;   // świadome usunięcie ostatniego planu – wolno to wysłać na konto
   render();
 };
 ui.createBtn.onclick = () => ui.newBtn.onclick();
-ui.workoutNew.onclick = () => {
-  const name = prompt('Nazwa treningu (np. „FBW A”, „Push”, „Nogi”):', `Trening ${LETTERS[store.workouts.length] ?? ''}`.trim());
-  if (!name?.trim()) return;
-  const w = emptyWorkout(name.trim());
+ui.workoutNew.onclick = async () => {
+  const name = await askText('Nowy trening', `Trening ${LETTERS[store.workouts.length] ?? ''}`.trim(), { ok: 'Utwórz', text: 'Np. „FBW A”, „Push”, „Nogi”.' });
+  if (!name) return;
+  const w = emptyWorkout(name);
   store.workouts.push(w);
   plan().variants.push(w.id);
   plan().order = null;

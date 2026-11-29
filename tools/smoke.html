@@ -44,9 +44,9 @@ function hook() {
   const w = win();
   w.addEventListener('error', (e) => errors.push(`błąd JS: ${e.message}`));
   w.addEventListener('unhandledrejection', (e) => errors.push(`błąd JS (promise): ${e.reason?.message ?? e.reason}`));
+  // systemowe okienka (prompt / confirm / alert) są zakazane – aplikacja ma własne (src/dialog.js)
   w.__dialogs = [];
-  w.prompt = (m) => { w.__dialogs.push(`prompt: ${m}`); return null; };
-  w.confirm = (m) => { w.__dialogs.push(`confirm: ${m}`); return true; };
+  for (const f of ['prompt', 'confirm', 'alert']) w[f] = (m) => { w.__dialogs.push(`${f}: ${m}`); errors.push(`systemowe okienko ${f}(): ${m}`); return null; };
 }
 const data = () => JSON.parse(localStorage.getItem('hes.data.v2') ?? 'null');
 const fakeSession = (expiresIn) => JSON.stringify({ access_token: 'x.y.z', token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + expiresIn,
@@ -426,6 +426,28 @@ const tests = {
     const t = data().sessions.find((x) => x.id !== 'old');
     check(t.planned?.map((x) => x.exId).join() === 'bench,pushup', `nowy zapis nie zapamiętał planu z dnia treningu (${JSON.stringify(t.planned)})`);
   },
+  async 'plan: zmiana kolejności ćwiczeń przeciąganiem za uchwyt ⋮⋮'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'bench', sets: 3, reps: 8 }, { exId: 'squat', sets: 3, reps: 10 }, { exId: 'plank', sets: 2, reps: 45 }] }], currentId: 'g1' })));
+    await waitFor(() => doc().querySelectorAll('#plan-days .item .drag').length === 3, 'uchwyty ⋮⋮ przy ćwiczeniach');
+    const rows = () => [...doc().querySelectorAll('#plan-days .item')];
+    const mid = (el) => { const r = el.getBoundingClientRect(); return r.top + r.height / 2; };
+    const P = win().PointerEvent, ev = (type, y) => new P(type, { bubbles: true, clientX: 10, clientY: y, pointerId: 7, button: 0, isPrimary: true });
+    // wyciskanie (1.) przeciągnięte poniżej deski (3.)
+    const h = rows()[0].querySelector('.drag'), y0 = mid(rows()[0]), yEnd = mid(rows()[2]) + 6;
+    h.dispatchEvent(ev('pointerdown', y0));
+    check(rows()[0].classList.contains('dragging'), 'przeciągany wiersz nie jest wyróżniony');
+    for (let k = 1; k <= 5; k++) win().dispatchEvent(ev('pointermove', y0 + (yEnd - y0) * k / 5));
+    check(rows()[2].style.transform.includes('-'), 'pozostałe ćwiczenia nie robią miejsca w trakcie przeciągania');
+    win().dispatchEvent(ev('pointerup', yEnd));
+    await waitFor(() => data()?.workouts[0].items.map((x) => x.exId).join() === 'squat,plank,bench', 'nowa kolejność zapisana');
+    check(rows().map((r) => r.dataset.ex).join() === 'squat,plank,bench', 'lista w planie nie pokazuje nowej kolejności');
+    check(!$('.sorting') && !$('.dragging'), 'po upuszczeniu zostało wyróżnienie przeciągania');
+    // stuknięcie uchwytu nie otwiera ćwiczenia
+    rows()[0].querySelector('.drag').click();
+    await sleep(100);
+    check(!visible('#picker-detail'), 'stuknięcie uchwytu otworzyło ćwiczenie');
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({
@@ -512,8 +534,41 @@ const tests = {
     await waitFor(() => $('#plan-new'), 'przycisk „+ Nowy”');
     $('#plan-new').click();
     await waitFor(() => visible('#auth-dialog'), 'okienko logowania');
-    check(!win().__dialogs.length, `wyskoczyło okienko: ${win().__dialogs.join(', ')}`);
+    check(!win().__dialogs.length && !$('.dlg-back'), `wyskoczyło okienko: ${win().__dialogs.join(', ')}`);
     check(data().plans.length === 1, 'powstał nowy plan bez logowania');
+  },
+  async 'okna dialogowe w stylu aplikacji: nowy trening, zmiana nazwy (Esc), usuwanie z potwierdzeniem'() {
+    await open();
+    await waitFor(() => $('#workout-new'), 'przycisk „+ Nowy trening”');
+    $('#workout-new').click();
+    await waitFor(() => $('.dlg-back .dlg-input'), 'okno z nazwą nowego treningu');
+    const inp = $('.dlg-input');
+    await waitFor(() => win().document.activeElement === inp, 'kursor w polu nazwy', 2000);
+    inp.value = 'Push'; inp.dispatchEvent(new (win().Event)('input'));
+    inp.dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'Enter', bubbles: true }));
+    await waitFor(() => data()?.workouts.some((w) => w.name === 'Push') && !$('.dlg-back'), 'Enter tworzy trening „Push”');
+    // pusta nazwa – przycisk nieaktywny
+    $('#workout-new').click();
+    await waitFor(() => $('.dlg-input'), 'okno nazwy (2)');
+    $('.dlg-input').value = '  '; $('.dlg-input').dispatchEvent(new (win().Event)('input'));
+    check($('.dlg-ok').disabled, 'pusta nazwa – „Utwórz” aktywne');
+    $('.dlg-cancel').click();
+    await waitFor(() => !$('.dlg-back'), 'Anuluj zamyka okno');
+    const card = () => [...doc().querySelectorAll('#plan-days .day-card')].find((c) => /Push/.test(c.textContent));
+    card().querySelector('.w-rename').click();
+    await waitFor(() => $('.dlg-input')?.value === 'Push', 'okno zmiany nazwy z obecną nazwą');
+    win().dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'Escape', bubbles: true }));
+    await waitFor(() => !$('.dlg-back'), 'Esc zamyka okno');
+    check(data().workouts.some((w) => w.name === 'Push'), 'Esc zmienił nazwę');
+    card().querySelector('.w-del').click();
+    await waitFor(() => $('.dlg-ok.danger'), 'potwierdzenie usunięcia (czerwony przycisk)');
+    $('.dlg-cancel').click();
+    await waitFor(() => !$('.dlg-back'), 'Anuluj usuwania');
+    check(data().workouts.some((w) => w.name === 'Push'), 'Anuluj usunął trening');
+    card().querySelector('.w-del').click();
+    await waitFor(() => $('.dlg-ok.danger'), 'potwierdzenie usunięcia (2)');
+    $('.dlg-ok').click();
+    await waitFor(() => !data().workouts.some((w) => w.name === 'Push'), '„Usuń” usuwa trening');
   },
   async 'ustawienia: przełącznik sylwetki Kobieta / Mężczyzna'() {
     await open();
@@ -591,6 +646,10 @@ const tests = {
     const MO = win().MutationObserver;
     new MO(() => { if (!ld.hidden && ld.textContent.includes('Wylogowuję')) shown = true; }).observe(ld, { attributes: true, childList: true, subtree: true });
     $('#auth-logout').click();
+    // bez serwera zmiany nie zapisały się na koncie – aplikacja pyta (własnym oknem) „Wylogować mimo to?” – potwierdzamy
+    await waitFor(() => $('.dlg-ok') || shown, 'pytanie „Wylogować mimo to?” albo ekran wylogowania', 8000);
+    check(!win().__dialogs.length, 'systemowe okienko przy wylogowaniu');
+    $('.dlg-ok')?.click();
     await Promise.race([reloaded, sleep(12000)]); hook();
     check(shown, 'nie było ekranu „Wylogowuję…”');
     await waitFor(() => $('#plan-select')?.selectedOptions[0]?.textContent === 'Mój plan', 'po wylogowaniu „Mój plan” gościa', 10000);

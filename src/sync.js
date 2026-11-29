@@ -3,6 +3,7 @@ import { DB } from './config.js';
 import { VERSION, BUILT } from './version.js';
 import * as planner from './plan/planView.js';
 import { getSex, setSex, onSex } from './sex.js';
+import { askConfirm } from './dialog.js';
 
 // Konto i synchronizacja planów między urządzeniami (Supabase: logowanie Google, tabela user_data;
 // link w mailu tylko na lokalnej bazie testowej – maile w podglądzie Mailpit).
@@ -197,7 +198,7 @@ ui.logout.onclick = async () => {
   ui.logout.disabled = true; ui.logout.textContent = 'Wylogowuję…';
   try {
     await within(push(true), 4000);
-    if (state === 'err' && !confirm('Ostatnie zmiany nie są jeszcze zapisane na koncie (brak połączenia). Wylogować mimo to? Te zmiany przepadną.')) {
+    if (state === 'err' && !await askConfirm('Wylogować mimo to?', 'Ostatnie zmiany nie są jeszcze zapisane na koncie (brak połączenia). Te zmiany przepadną.', { ok: 'Wyloguj' })) {
       ui.logout.disabled = false; ui.logout.textContent = 'Wyloguj';
       return;
     }
