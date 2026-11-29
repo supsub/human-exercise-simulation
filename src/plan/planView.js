@@ -1096,7 +1096,7 @@ export function frame(dt, time) {
     const dayTxt = focusId ? `<br>${esc(workout(focusId).name)}: ${analysis.perWorkout[focusId][hit.id].toFixed(1)} ${T('serii')}` : '';
     showTooltip(hit, `${T('Tydzień:')} <b>${w.toFixed(1)}</b> ${T('efektywnych serii')} – ${volumeStatus(w).label}${dayTxt}`);
   } else showTooltip(null);
-  paintMuscles(display, hovered, colorFn, glowFn, hovered != null && !hit);   // wskazanie z panelu / analizy – reszta przygaszona
+  paintMuscles(display, hovered, colorFn, glowFn, hovered != null && !hit, mode === 'anim' || mode === 'preview');   // wskazanie z panelu / analizy – reszta przygaszona; ćwiczenie – też mięśnie głębokie
   highlightPlan(typeof hovered === 'string' ? hovered : null);
 
   // Figura w panelu szczegółów i pasek odtwarzania

@@ -112,15 +112,18 @@ export const cssVolumeColor = (v, th) => '#' + volumeColor(v, th, new THREE.Colo
 //    (wewnętrzna strona kości udowej) – łączy tułów z udem, więc kształt liczymy co klatkę z położenia stawów,
 //  – obszerny pośredni: wzdłuż przodu kości udowej, pod mięśniem prostym uda (sztywno przy udzie).
 const xrayMat = new THREE.MeshBasicMaterial({ color: 0xdff0ff, transparent: true, opacity: 0.82, depthTest: false, depthWrite: false });
+// w trakcie ćwiczenia: osobny materiał na mięsień – kolor pracy jak u mięśni powierzchniowych, bardziej przezroczysty
+const deepMat = { iliopsoas: xrayMat.clone(), vastus_intermedius: xrayMat.clone() };
+const DEEP_MIN = 0.15;   // poniżej – mięsień prawie nie pracuje, nie pokazujemy go
 const deepViz = (() => {
   const L = (side) => (side === 'L' ? 1 : -1);
   const psoas = ['L', 'R'].map((S) => {
-    const m = new THREE.Mesh(new THREE.BufferGeometry(), xrayMat);
+    const m = new THREE.Mesh(new THREE.BufferGeometry(), deepMat.iliopsoas);
     m.renderOrder = 20; m.visible = false; m.frustumCulled = false; scene.add(m);
     return { S, mesh: m };
   });
   const vint = ['L', 'R'].map((S) => {
-    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.24, 6, 14), xrayMat);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.24, 6, 14), deepMat.vastus_intermedius);
     m.position.set(0, -0.23, 0.028);   // w układzie uda: przód kości udowej, środek uda
     m.renderOrder = 20; m.visible = false; body.joints['hip' + S].add(m);
     return m;
@@ -142,20 +145,29 @@ const deepViz = (() => {
     }
   }
   return {
-    set(hl) {
-      for (const p of psoas) p.mesh.visible = !!hl?.has('iliopsoas');
-      for (const m of vint) m.visible = !!hl?.has('vastus_intermedius');
+    // wskazany (analiza, panel) – biały; w trakcie ćwiczenia (active) – kolor pracy, gdy pracuje co najmniej lekko
+    set(hl, values, colorFn, active) {
+      for (const [id, meshes] of [['iliopsoas', psoas.map((p) => p.mesh)], ['vastus_intermedius', vint]]) {
+        const a = values?.[id] ?? 0, mat = deepMat[id];
+        const on = !!hl?.has(id) || (active && a >= DEEP_MIN);
+        if (hl?.has(id)) { mat.color.set(0xdff0ff); mat.opacity = 0.82; }
+        else if (on) { colorFn(a, mat.color); mat.opacity = 0.35 + 0.4 * Math.min(1, a); }
+        for (const m of meshes) m.visible = on;
+      }
     },
     update: updatePsoas,
   };
 })();
-export const deepVisible = (id) => (id === 'iliopsoas' ? scene.children.some((c) => c.visible && c.material === xrayMat) : null);   // (testy)
+// (testy) czy mięsień głęboki jest teraz widoczny na modelu i jakiego koloru
+export const deepVisible = (id) => scene.children.concat(body.joints.hipL.children, body.joints.hipR.children).some((c) => c.visible && c.material === deepMat[id]);
+export const deepColor = (id) => deepMat[id].color.getHexString();
 
 // highlight: id mięśnia albo zbiór id (cała partia, np. „Plecy” wskazane w analizie planu)
 // dim: reszta przygaszona (domyślnie przy partii; przy wskazaniu z panelu / analizy – także przy jednym mięśniu)
-export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a, dim = null) {
+// deepActive: w trakcie ćwiczenia pracujące mięśnie głębokie widoczne „przez skórę” w kolorze pracy
+export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a, dim = null, deepActive = false) {
   const hl = highlight instanceof Set ? highlight : highlight ? new Set([highlight]) : null;
-  deepViz.set(hl);
+  deepViz.set(hl, values, colorFn, deepActive);
   deepViz.update();
   for (const m of MUSCLES) {
     const a = values[m.id] ?? 0;

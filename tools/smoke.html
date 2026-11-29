@@ -682,7 +682,7 @@ const tests = {
     $('#plan-groups .g-row[data-group="Klatka piersiowa"]').click();
     await waitFor(() => glow('pec_stern') < 0.45 && !$('#plan-groups .g-row.hl') && !$('#plan-groups .g-detail'), 'ponowne stuknięcie zwija szczegóły i wyłącza podświetlenie');
     // mięsień głęboki (biodrowo-lędźwiowy w „Core”) – bez bryły na powierzchni: widoczny „przez skórę”, oznaczony w szczegółach
-    check(!sc.deepVisible('iliopsoas'), 'mięsień głęboki widoczny bez wskazania');
+    check(!sc.deepVisible('iliopsoas'), 'mięsień głęboki widoczny bez wskazania');   // (widok analizy – bez ćwiczenia)
     $('#plan-groups .g-row[data-group="Core"]').click();
     await waitFor(() => sc.deepVisible('iliopsoas'), 'biodrowo-lędźwiowy widoczny na modelu po wskazaniu partii „Core”');
     check($('#plan-groups .g-m[data-id="iliopsoas"] .g-deep'), 'brak oznaczenia „głęboki” w szczegółach partii');
@@ -725,6 +725,21 @@ const tests = {
     await waitFor(() => $('#plan-groups .g-add[data-muscle="latissimus"]'), '„+ Ćwiczenia na ten mięsień”');
     $('#plan-groups .g-add[data-muscle="latissimus"]').click();
     await waitFor(() => /Najszerszy grzbietu/.test($('#picker-title').textContent) && $('#picker-list .pick'), 'lista ćwiczeń na najszerszy grzbietu');
+  },
+  async 'ćwiczenie: pracujące mięśnie głębokie widoczne na modelu w kolorze pracy (przysiad – obszerny pośredni, unoszenie nóg – biodrowo-lędźwiowy)'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'squat', sets: 3, reps: 10 }, { exId: 'leg_raise', sets: 3, reps: 10 }, { exId: 'curl', sets: 3, reps: 10 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && $('#plan-days [data-ex="squat"] .item-row'), 'plan');
+    const sc = await win().eval(`import('${new URL('src/scene.js', doc().baseURI)}')`);
+    await sleep(300);
+    check(!sc.deepVisible('vastus_intermedius') && !sc.deepVisible('iliopsoas'), 'mięśnie głębokie widoczne w widoku tygodnia (bez ćwiczenia)');
+    $('#plan-days [data-ex="squat"] .item-row').click();
+    await waitFor(() => sc.deepVisible('vastus_intermedius'), 'przysiad: obszerny pośredni widoczny', 4000);
+    check(sc.deepColor('vastus_intermedius') !== 'dff0ff', 'mięsień głęboki w ćwiczeniu biały (jak wskazany), a nie w kolorze pracy');
+    $('#plan-days [data-ex="leg_raise"] .item-row').click();
+    await waitFor(() => sc.deepVisible('iliopsoas'), 'unoszenie nóg: biodrowo-lędźwiowy widoczny', 4000);
+    $('#plan-days [data-ex="curl"] .item-row').click();
+    await waitFor(() => !sc.deepVisible('iliopsoas') && !sc.deepVisible('vastus_intermedius'), 'uginanie ramion: mięśnie głębokie (nie pracują) niewidoczne', 4000);
   },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
