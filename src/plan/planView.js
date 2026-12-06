@@ -898,7 +898,7 @@ function renderLoadSwitch() {
   if (el.hidden) { el.innerHTML = ''; return; }
   const on = isWeighted(ex);
   el.innerHTML = `<div class="ls-row"><button class="ses-load-b${on ? '' : ' on'}" data-w="0">${T('Masa ciała')}</button><button class="ses-load-b${on ? ' on' : ''}" data-w="1">${T('+ Obciążenie')}</button></div>
-    ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))} · ${T('ciężar:')} ${esc(kgBasisLabel(ex))}</div>` : ''}`;
+    ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))}</div>` : ''}`;
   el.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => { const w = b.dataset.w === '1'; if (w !== isWeighted(ex)) setWeighted(ex, w); }; });
 }
 
