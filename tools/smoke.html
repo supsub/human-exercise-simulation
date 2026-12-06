@@ -295,6 +295,29 @@ const tests = {
     await waitFor(() => $('#picker-detail').dataset.anim === 'squat', 'model: przysiad bez obciążenia');
     check(ses().items[2].sets.every((x) => x.kg === null), 'powrót do masy ciała nie wyczyścił ciężaru');
   },
+  async 'ciężar: na hantel czy łącznie (zapis treningu, skrót serii, szczegóły ćwiczenia)'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'curl', sets: 2, reps: 10 }, { exId: 'bench', sets: 2, reps: 8 }, { exId: 'goblet_squat', sets: 2, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading'), 'start');
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', isoOf(new Date(Date.now() - 7 * 864e5)));
+    $(`.cal-d[data-iso="${isoOf(new Date())}"]`).click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'przycisk „Zacznij trening”');
+    $('.cal-start').click();
+    await waitFor(() => doc().querySelectorAll('.ses-ex').length === 3, 'trening z 3 ćwiczeniami');
+    const card = (i) => doc().querySelectorAll('.ses-ex')[i], basis = (i) => card(i).querySelector('.ses-basis')?.textContent ?? '';
+    check(/na hantel/.test(basis(0)), `uginanie z hantlami: brak „na hantel” (jest „${basis(0)}”)`);
+    card(0).querySelector('.ses-step[data-d="1"]').click();
+    await waitFor(() => data().sessions[0].items[0].sets[0].kg === 1, 'ciężar uginania');
+    card(1).querySelector('.ses-ex-head').click();
+    await waitFor(() => card(1).querySelector('.ses-basis'), 'wyciskanie: opis ciężaru');
+    check(/łącznie ze sztangą/.test(basis(1)), `wyciskanie sztangi: brak „łącznie ze sztangą” (jest „${basis(1)}”)`);
+    check(/kg\/hantel/.test(card(0).querySelector('.ses-brief')?.textContent ?? ''), 'skrót serii uginania bez „kg/hantel”');
+    card(2).querySelector('.ses-ex-head').click();
+    await waitFor(() => /jeden hantel/.test(basis(2)), 'goblet squat: „jeden hantel”');
+    await waitFor(() => /jeden hantel/.test($('#d-top')?.textContent ?? ''), 'szczegóły ćwiczenia: opis ciężaru');
+  },
   async 'trening dnia: ciężary seria po serii z poprzedniego razu + „ostatnio: …”'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], ago = (n) => isoOf(new Date(Date.now() - n * 864e5));
     const past = (date, kgs, upd) => ({ id: 'p' + date, date, planId: 'g1', workoutId: 'gw', name: 'Trening A', finished: true, upd,

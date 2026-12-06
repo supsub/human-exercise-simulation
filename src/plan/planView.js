@@ -5,7 +5,7 @@ import { roleOf } from '../exercises/common.js';
 import { EXERCISE_BY_ID, WEIGHTED } from '../exercises/index.js';
 import { createPlayer } from '../player.js';
 import { createFigure } from '../figure.js';
-import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf, addLoadHint } from './catalog.js';
+import { CATALOG, CATALOG_BY_ID, CATEGORIES, isTime, defaultAmount, amountRange, fmtSets, alternatives, measureOf, loadOf, addLoadHint, kgBasisLabel } from './catalog.js';
 import { renderCalendar, celebrateDay } from './calendarView.js';
 import { sortable } from './reorder.js';
 import { askText, askConfirm } from '../dialog.js';
@@ -788,7 +788,7 @@ function renderDetailTop() {
   ui.dTop.innerHTML = `
     ${from === 'list' ? `<button class="link back">${T('← wróć do listy')}</button>` : ''}
     <div class="d-title"><h2>${esc(ex.name)}</h2>
-      <div class="muted small">${T(ex.category)} · ${T(ex.equipment)}${selected.anim ? '' : ` · ${T('bez animacji – model pokazuje mapę mięśni')}`}</div></div>
+      <div class="muted small">${T(ex.category)} · ${T(ex.equipment)}${loadOf(ex) === 'kg' ? ` · ${T('ciężar:')} ${esc(kgBasisLabel(ex))}` : ''}${selected.anim ? '' : ` · ${T('bez animacji – model pokazuje mapę mięśni')}`}</div></div>
     <button class="alt-toggle${altsOpen ? ' on' : ''}" aria-expanded="${altsOpen}">⇄ ${T('Zamienniki')} <span class="muted">– ${T('te same mięśnie')}</span></button>
     <div class="d-add">
       ${focusId
@@ -898,7 +898,7 @@ function renderLoadSwitch() {
   if (el.hidden) { el.innerHTML = ''; return; }
   const on = isWeighted(ex);
   el.innerHTML = `<div class="ls-row"><button class="ses-load-b${on ? '' : ' on'}" data-w="0">${T('Masa ciała')}</button><button class="ses-load-b${on ? ' on' : ''}" data-w="1">${T('+ Obciążenie')}</button></div>
-    ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))}</div>` : ''}`;
+    ${on ? `<div class="ls-hint">${esc(addLoadHint(ex))} · ${T('ciężar:')} ${esc(kgBasisLabel(ex))}</div>` : ''}`;
   el.querySelectorAll('.ses-load-b').forEach((b) => { b.onclick = () => { const w = b.dataset.w === '1'; if (w !== isWeighted(ex)) setWeighted(ex, w); }; });
 }
 

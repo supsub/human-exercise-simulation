@@ -1,6 +1,16 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "kg/hantel": "kg/dumbbell",
+  "kg/stronę": "kg/side",
+  "na hantel (każdy z dwóch)": "per dumbbell (each of the two)",
+  "jeden hantel": "one dumbbell",
+  "na każdą stronę wyciągu": "per cable side",
+  "łącznie ze sztangą": "total, bar included",
+  "łącznie": "total",
+  "Ciężar:": "Weight:",
+  "ciężar:": "weight:",
+  "Jak wpisywać ciężar w tym ćwiczeniu": "How to enter the weight for this exercise",
   "Pokaż na modelu tylko ten mięsień": "Show only this muscle on the model",
   "+ Ćwiczenia na ten mięsień": "+ Exercises for this muscle",
   "+ Ćwiczenia na tę partię": "+ Exercises for this body part",

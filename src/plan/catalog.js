@@ -195,6 +195,20 @@ export const fmtSets = (ex, it) => `${it.sets} × ${fmtAmount(ex, it.reps)}`;
 // unoszenie palców stóp – to wymaga specjalnego przyrządu)
 const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise']);
 export const loadOf = (ex) => ex?.load ?? (NO_LOAD.has(ex?.id) ? 'none' : ['masa ciała', 'guma', 'drążek', 'poręcze', 'ławka'].includes(ex?.equipment) ? 'body' : 'kg');
+// czego dotyczy wpisany ciężar: 'each' – każdy z dwóch hantli (wpisujemy wagę jednego), 'one' – jeden hantel,
+// 'side' – każda strona wyciągu, 'total' – łącznie (sztanga z talerzami, stos maszyny, dociążenie)
+const ONE_DB = new Set(['goblet_squat', 'db_row', 'triceps_oh']);
+const KG_BASIS = { calf_raise: 'each', squat: 'one', cable_fly: 'side' };   // dociążenie hantlami / dwa stosy wyciągu
+export const kgBasis = (ex) => (!ex || loadOf(ex) === 'none' ? null
+  : KG_BASIS[ex.id] ?? (ex.equipment === 'hantle' ? (ONE_DB.has(ex.id) ? 'one' : 'each') : 'total'));
+// jednostka przy liczbie w skrótach („20 kg/hantel”); przy jednym hantlu i łącznym ciężarze samo „kg”
+export const kgUnit = (ex) => ({ each: t('kg/hantel'), side: t('kg/stronę') })[kgBasis(ex)] ?? 'kg';
+// pełny opis: „na hantel (każdy z dwóch)”, „łącznie ze sztangą”…
+export function kgBasisLabel(ex) {
+  const b = kgBasis(ex);
+  return b === 'each' ? t('na hantel (każdy z dwóch)') : b === 'one' ? t('jeden hantel') : b === 'side' ? t('na każdą stronę wyciągu')
+    : b === 'total' ? (ex.equipment === 'sztanga' ? t('łącznie ze sztangą') : t('łącznie')) : '';
+}
 // jak dociążyć ćwiczenie z masą ciała – podpowiedź przy przełączniku „+ Obciążenie”
 // (teksty: klucze słownika – t('talerz na plecach') itd.; lista dla tools/i18n-keys.mjs poniżej)
 const ADD_LOAD = { pushup: 'talerz na plecach', dips: 'pas z obciążeniem', pullup: 'pas z obciążeniem', back_ext: 'talerz trzymany przy klatce',

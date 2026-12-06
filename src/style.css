@@ -391,6 +391,8 @@ body.no-plan .calendar-view, body.no-plan .left-switch { display: none !importan
 .ses-load-b { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 .ses-load-b.on { background: rgba(79,179,255,.15); border-color: var(--accent); color: var(--text); font-weight: 600; }
 .ses-load-hint { flex-basis: 100%; }
+.ses-basis { margin: 0 0 4px; }
+.ses-basis b { color: var(--text); font-weight: 600; }
 .ses-kgrow { grid-column: 2 / -1; display: flex; align-items: center; gap: 6px; }
 .ses-kgrow.done { opacity: .75; }
 .ses-step { flex: 1 1 0; min-width: 0; padding: 0; height: 38px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; touch-action: manipulation; }

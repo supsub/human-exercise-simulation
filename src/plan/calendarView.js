@@ -4,7 +4,7 @@
 // więc od razu widać, który plan obowiązywał / obowiązuje w danym dniu.
 // Kliknięty dzień pokazuje swój trening, a model – jego mięśnie. Dane i akcje dostaje z planView (ctx).
 import { DAYS, isoDate, parseDate, mondayOf } from './analysis.js';
-import { CATALOG_BY_ID, fmtSets, fmtAmount } from './catalog.js';
+import { CATALOG_BY_ID, fmtSets, fmtAmount, kgUnit } from './catalog.js';
 import { sessionStats } from './sessionView.js';
 import { t, MONTHS, weekdayOf, dayMonth } from '../i18n.js';
 
@@ -24,7 +24,7 @@ export const calendarDay = () => day;
 // Starsze zapisy (sprzed zapamiętywania planu) pokazują tylko to, co zrobiono – bez porównania.
 function sessionSummary(ses, ctx) {
   const planned = ses.planned ?? (ses.skipped ? [] : ses.items.map((it) => ({ exId: it.exId, sets: it.sets.length })));
-  const setChip = (ex, x) => `<span class="sset${x.done ? ' ok' : ''}">${fmtAmount(ex, x.reps ?? '–')}${x.kg ? ` × ${x.kg} kg` : ''}${x.done ? ' ✓' : ''}</span>`;
+  const setChip = (ex, x) => `<span class="sset${x.done ? ' ok' : ''}">${fmtAmount(ex, x.reps ?? '–')}${x.kg ? ` × ${x.kg} ${kgUnit(ex)}` : ''}${x.done ? ' ✓' : ''}</span>`;
   const rows = [];
   for (const it of planned) {
     const ex = CATALOG_BY_ID[it.exId]; if (!ex) continue;

@@ -5,7 +5,7 @@
 import { parseDate } from './analysis.js';
 import { askConfirm } from '../dialog.js';
 import { t, plural, LANG, MONTHS_SHORT, weekdayOf, dayMonth } from '../i18n.js';
-import { CATALOG_BY_ID, isTime, loadOf, addLoadHint, defaultAmount, amountRange, fmtAmount } from './catalog.js';
+import { CATALOG_BY_ID, isTime, loadOf, addLoadHint, defaultAmount, amountRange, fmtAmount, kgUnit, kgBasisLabel } from './catalog.js';
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export const dateLabel = (iso) => { const d = parseDate(iso); return `${weekdayOf(d)}, ${dayMonth(d)}`; };
@@ -37,14 +37,14 @@ export function sessionFromWorkout(w, plan, iso, sessions) {
 const serie = (n) => `${n} ${plural(n, ['seria', 'serie', 'serii'], ['set', 'sets'])}`;
 // ilość z jednostką, żeby same liczby nie zgadywały: „8 powt.”, „45 s”, „20 kroków”
 const amt = (ex, n) => (isTime(ex) || ex?.repsLabel ? fmtAmount(ex, n) : `${n} ${t('powt.')}`);
-const one = (ex, x) => `${amt(ex, x.reps ?? defaultAmount(ex))}${x.kg ? ` × ${x.kg} kg` : ''}`;
+const one = (ex, x) => `${amt(ex, x.reps ?? defaultAmount(ex))}${x.kg ? ` × ${x.kg} ${kgUnit(ex)}` : ''}`;
 // skrót zwiniętej karty: „3 serie: 8 powt. × 60 kg” albo serie po kolei, gdy się różnią
 export function setsLabel(ex, sets) {
   const parts = sets.map((x) => one(ex, x));
   if (parts.length && parts.every((x) => x === parts[0])) return `${serie(sets.length)}: ${parts[0]}`;
   // ta sama ilość, różne ciężary: „3 serie po 8 powt.: 50 / 55 / 60 kg”
   const a = sets.map((x) => amt(ex, x.reps ?? defaultAmount(ex)));
-  if (a.every((x) => x === a[0]) && sets.every((x) => x.kg)) return `${t('{s} po {a}', { s: serie(sets.length), a: a[0] })}: ${sets.map((x) => x.kg).join(' / ')} kg`;
+  if (a.every((x) => x === a[0]) && sets.every((x) => x.kg)) return `${t('{s} po {a}', { s: serie(sets.length), a: a[0] })}: ${sets.map((x) => x.kg).join(' / ')} ${kgUnit(ex)}`;
   return parts.join(' · ');
 }
 // „Poprzednio (24 lis): 8 powt. × 50 kg · 8 powt. × 55 kg” – co było ostatnim razem przy tym ćwiczeniu
@@ -90,6 +90,7 @@ export function renderSession(el, ctx) {
           <button class="ses-load-b${weighted(ex, it) ? '' : ' on'}" data-w="0">${t('Masa ciała')}</button>
           <button class="ses-load-b${weighted(ex, it) ? ' on' : ''}" data-w="1">${t('+ Obciążenie')}</button>
           ${weighted(ex, it) ? `<span class="muted small ses-load-hint">${esc(addLoadHint(ex))}</span>` : ''}</div>` : ''}
+        ${isOpen && weighted(ex, it) ? `<div class="muted small ses-basis" title="${t('Jak wpisywać ciężar w tym ćwiczeniu')}">${t('Ciężar:')} <b>${esc(kgBasisLabel(ex))}</b></div>` : ''}
         ${isOpen ? `${it.sets.map((x, j) => `<div class="ses-set${x.done ? ' done' : ''}" data-j="${j}">
           <span class="ses-n">${j + 1}</span>
           <span class="ses-amtbox">${x.done ? '' : `<button class="ses-rstep" data-d="-${r.step}" title="−${r.step}">−</button>`}<input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? t('Sekundy') : t('Powtórzenia')}">${x.done ? '' : `<button class="ses-rstep" data-d="${r.step}" title="+${r.step}">+</button>`}</span>
@@ -98,7 +99,7 @@ export function renderSession(el, ctx) {
           <button class="ses-done" title="${x.done ? t('Zrobione – kliknij, aby cofnąć') : t('Oznacz serię jako zrobioną')}" aria-pressed="${x.done}">✓</button>
           ${!weighted(ex, it) ? '' : `<div class="ses-kgrow${x.done ? ' done' : ''}">
             ${x.done ? '' : `<button class="ses-step" data-d="-1">−1</button><button class="ses-step" data-d="-0.5">−${HALF}</button>`}
-            <label class="ses-kgbox"><input class="ses-kg" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${x.kg ?? ''}" placeholder="0" title="${load === 'body' ? t('Dodatkowy ciężar (opcjonalnie)') : t('Ciężar')}"><span class="ses-u">kg</span></label>
+            <label class="ses-kgbox"><input class="ses-kg" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${x.kg ?? ''}" placeholder="0" title="${load === 'body' ? t('Dodatkowy ciężar (opcjonalnie)') : t('Ciężar')} – ${esc(kgBasisLabel(ex))}"><span class="ses-u">kg</span></label>
             ${x.done ? '' : `<button class="ses-step" data-d="0.5">+${HALF}</button><button class="ses-step" data-d="1">+1</button>`}
           </div>`}
         </div>`).join('')}
