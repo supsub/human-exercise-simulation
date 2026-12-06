@@ -56,7 +56,7 @@ let hold = (p, ms) => p.waitForTimeout(ms);
 // kliknięcie z dojazdem kursora (demo) albo zwykłe stuknięcie (telefon)
 async function tap(p, sel, wait = 350) {
   const loc = typeof sel === 'string' ? p.locator(sel).first() : sel;
-  await loc.scrollIntoViewIfNeeded().catch(() => {});
+  await loc.evaluate((e) => e.scrollIntoView({ block: 'nearest' })).catch(() => {});   // bez czekania na klatki (zegar może stać)
   const b = await loc.boundingBox();
   if (b && await p.evaluate(() => !!window.__demo)) { await p.evaluate(([x, y]) => window.__demo.cursorTo(x, y), [b.x + b.width / 2, b.y + b.height / 2]); await hold(p, 700); }
   // klik myszą w środek elementu (bez czekania Playwrighta na „stabilność” – przy wolnym renderowaniu 3D to sekundy)
