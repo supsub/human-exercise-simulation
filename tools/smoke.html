@@ -318,6 +318,34 @@ const tests = {
     await waitFor(() => /jeden hantel/.test(basis(2)), 'goblet squat: „jeden hantel”');
     await waitFor(() => /jeden hantel/.test($('#d-top')?.textContent ?? ''), 'szczegóły ćwiczenia: opis ciężaru');
   },
+  async 'minutnik serii na czas: przygotowanie, odliczanie, sygnał i odhaczenie serii; stop w przygotowaniu anuluje'() {
+    const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Mój plan', sessions: 7, variants: ['gw'], days: ALL }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: [{ exId: 'plank', sets: 2, reps: 5 }, { exId: 'bench', sets: 1, reps: 8 }] }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading'), 'start');
+    $('#mobile-tabs [data-tab="calendar"]').click();
+    await setPlanFrom('g1', isoOf(new Date(Date.now() - 7 * 864e5)));
+    $(`.cal-d[data-iso="${isoOf(new Date())}"]`).click();
+    await waitFor(() => /Zacznij trening/.test($('.cal-start')?.textContent ?? ''), 'przycisk „Zacznij trening”');
+    $('.cal-start').click();
+    await waitFor(() => doc().querySelectorAll('.ses-ex').length === 2, 'trening z 2 ćwiczeniami');
+    const card = (i) => doc().querySelectorAll('.ses-ex')[i], sets = () => data().sessions[0].items[0].sets;
+    const tb = (j) => card(0).querySelectorAll('.ses-set')[j]?.querySelector('.ses-timer');
+    check(tb(0) && tb(1) && /Start/.test(tb(0).textContent), 'deska: brak przycisku „▶ Start” przy seriach');
+    check(!card(1).querySelector('.ses-timer'), 'minutnik przy ćwiczeniu na powtórzenia');
+    // stop w przygotowaniu – nic się nie zapisuje
+    tb(1).click();
+    await waitFor(() => tb(1)?.classList.contains('run') && /Gotów/.test(tb(1).textContent), 'odliczanie przygotowania');
+    tb(1).click();
+    await waitFor(() => /Start/.test(tb(1)?.textContent ?? ''), 'stop w przygotowaniu wraca do „▶ Start”');
+    check(!sets()[1].done && sets()[1].reps === 5, 'stop w przygotowaniu zmienił serię');
+    // pełne odliczanie: 3 s przygotowania + 5 s serii, potem seria odhaczona
+    tb(0).click();
+    await waitFor(() => /^■ 0:0[1-5]$/.test(tb(0)?.textContent ?? ''), 'odliczanie czasu serii', 6000);
+    await waitFor(() => sets()[0].done, 'po odliczeniu seria nie została odhaczona', 9000);
+    check(sets()[0].reps === 5 && !sets()[1].done, 'odliczanie zmieniło czas serii albo odhaczyło inną');
+    check(!card(0).querySelectorAll('.ses-set')[0].querySelector('.ses-timer'), 'zrobiona seria dalej ma minutnik');
+  },
   async 'trening dnia: ciężary seria po serii z poprzedniego razu + „ostatnio: …”'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], ago = (n) => isoOf(new Date(Date.now() - n * 864e5));
     const past = (date, kgs, upd) => ({ id: 'p' + date, date, planId: 'g1', workoutId: 'gw', name: 'Trening A', finished: true, upd,

@@ -67,9 +67,73 @@ const firstOpen = (s) => { const i = s.items.findIndex((it) => itemState(it) !==
 // rozwinięte jest najwyżej jedno ćwiczenie (akordeon); pamiętamy je per trening między odświeżeniami widoku
 let open = { sid: null, i: null };
 
+// Minutnik serii na czas (deska, farmer…): „▶ Start” – 3 s na przyjęcie pozycji, potem odliczanie ilości serii; na koniec
+// sygnał (dźwięk, wibracja) i seria odhaczona. „■ Stop” wcześniej zapisuje faktycznie wytrzymany czas (w przygotowaniu – anuluje).
+// Stan poza widokiem (widok przerysowuje się przy każdej zmianie); czas liczony z zegara, więc uśpiona karta nie gubi sekund.
+const PREP = 3;
+let timer = null;   // { sid, i, j, exId, t0, target, iv, lock }
+let last = null;    // ostatni { el, ctx } – minutnik kończy serię w aktualnym widoku
+let audio = null;
+function beep(n = 1, f = 880) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    for (let k = 0; k < n; k++) {
+      const o = audio.createOscillator(), g = audio.createGain(), at = audio.currentTime + k * 0.25;
+      o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.25, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      o.start(at); o.stop(at + 0.2);
+    }
+  } catch { /* bez dźwięku */ }
+}
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+const timerKey = (sid, i, j) => `${sid}|${i}|${j}`;
+// etykieta przycisku: w przygotowaniu „3…”, w trakcie pozostały czas
+function timerLabel() {
+  const el = (Date.now() - timer.t0) / 1000;
+  return el < PREP ? `${t('Gotów?')} ${Math.ceil(PREP - el)}` : mmss(Math.max(0, Math.ceil(timer.target - (el - PREP))));
+}
+function stopTimer() { if (!timer) return; clearInterval(timer.iv); timer.lock?.release?.().catch(() => {}); timer = null; }
+// koniec serii: sukces (czas minął) albo „Stop” – zapis wytrzymanego czasu i odhaczenie, jak przycisk ✓
+function endTimer(early) {
+  const tm = timer; stopTimer();
+  if (!last?.el.isConnected || !last.el.querySelector('.ses-back')) return;   // widok treningu już zamknięty
+  const s = last?.ctx.s, it = s?.id === tm.sid ? s.items[tm.i] : null, x = it?.exId === tm.exId ? it.sets[tm.j] : null;
+  const held = Math.round((Date.now() - tm.t0) / 1000 - PREP);
+  if (!x || x.done) { if (last) renderSession(last.el, last.ctx); return; }
+  if (early && held < 1) { renderSession(last.el, last.ctx); return; }   // stop w przygotowaniu – anulowane
+  if (early) x.reps = held;
+  else { beep(3, 1046); navigator.vibrate?.([300, 120, 300]); }
+  markDone(last.ctx, tm.i, tm.j);
+}
+function startTimer(s, i, j) {
+  stopTimer();
+  const it = s.items[i], x = it.sets[j], ex = CATALOG_BY_ID[it.exId];
+  timer = { sid: s.id, i, j, exId: it.exId, t0: Date.now(), target: x.reps ?? defaultAmount(ex) };
+  navigator.wakeLock?.request('screen').then((l) => { if (timer) timer.lock = l; else l.release(); }).catch(() => {});   // ekran nie gaśnie w trakcie
+  beep(1, 660);
+  let started = false;
+  timer.iv = setInterval(() => {
+    const el = (Date.now() - timer.t0) / 1000;
+    if (!started && el >= PREP) { started = true; beep(1, 880); }
+    if (el >= PREP + timer.target) return endTimer(false);
+    const b = document.querySelector(`.ses-timer[data-k="${timerKey(timer.sid, timer.i, timer.j)}"]`);
+    if (b) { b.textContent = `■ ${timerLabel()}`; b.classList.toggle('prep', el < PREP); }
+  }, 200);
+}
+// ✓ serii; gdy to ostatnia seria ćwiczenia – rozwija następne niezrobione
+function markDone(ctx, i, j, toggle = false) {
+  const { s } = ctx, it = s.items[i], x = it.sets[j], ex = CATALOG_BY_ID[it.exId];
+  x.done = toggle ? !x.done : true;
+  let next = ex;
+  if (x.done && itemState(it) === 'done') { open.i = firstOpen(s); next = open.i !== null ? CATALOG_BY_ID[s.items[open.i].exId] : ex; }
+  s.upd = Date.now(); ctx.onChange(); ctx.onOpenExercise(next);
+}
+
 // ctx: { s, sessions (wszystkie – do „ostatnio”), badge(workoutId), selectedExId, onChange(), onClose(), onAdd(), onOpenExercise(ex) – pokaż na modelu 3D, onAlternatives(ex) – zamienniki, onDelete() }
 export function renderSession(el, ctx) {
   const { s } = ctx, st = sessionStats(s);
+  last = { el, ctx };
+  if (timer && timer.sid !== s.id) stopTimer();
   if (open.sid !== s.id) open = { sid: s.id, i: firstOpen(s) };
   if (open.i !== null && !s.items[open.i]) open.i = null;
   el.innerHTML = `
@@ -95,7 +159,8 @@ export function renderSession(el, ctx) {
           <span class="ses-n">${j + 1}</span>
           <span class="ses-amtbox">${x.done ? '' : `<button class="ses-rstep" data-d="-${r.step}" title="−${r.step}">−</button>`}<input class="ses-amt" type="number" inputmode="numeric" min="${r.min}" max="${r.max}" step="${r.step}" value="${x.reps ?? ''}" title="${isTime(ex) ? t('Sekundy') : t('Powtórzenia')}">${x.done ? '' : `<button class="ses-rstep" data-d="${r.step}" title="+${r.step}">+</button>`}</span>
           <span class="ses-u">${isTime(ex) ? 's' : ex.repsLabel ?? t('powt.')}</span>
-          <span></span>
+          <span class="ses-tcell">${isTime(ex) && !x.done ? (() => { const run = timer && timerKey(timer.sid, timer.i, timer.j) === timerKey(s.id, i, j);
+            return `<button class="ses-timer${run ? ' run' : ''}" data-k="${timerKey(s.id, i, j)}" title="${run ? t('Zatrzymaj – zapisze, ile wytrzymano') : t('Odliczaj czas serii (3 s na przygotowanie)')}">${run ? `■ ${timerLabel()}` : t('▶ Start')}</button>`; })() : ''}</span>
           <button class="ses-done" title="${x.done ? t('Zrobione – kliknij, aby cofnąć') : t('Oznacz serię jako zrobioną')}" aria-pressed="${x.done}">✓</button>
           ${!weighted(ex, it) ? '' : `<div class="ses-kgrow${x.done ? ' done' : ''}">
             ${x.done ? '' : `<button class="ses-step" data-d="-1">−1</button><button class="ses-step" data-d="-0.5">−${HALF}</button>`}
@@ -116,7 +181,7 @@ export function renderSession(el, ctx) {
 
   const change = () => { s.upd = Date.now(); ctx.onChange(); };
   const show = (i) => { open.i = i; renderSession(el, ctx); const ex = i !== null && CATALOG_BY_ID[s.items[i]?.exId]; if (ex) ctx.onOpenExercise(ex); };
-  el.querySelector('.ses-back').onclick = ctx.onClose;
+  el.querySelector('.ses-back').onclick = () => { stopTimer(); ctx.onClose(); };
   el.querySelector('.ses-add').onclick = () => { open.i = s.items.length; ctx.onAdd(); };
   el.querySelectorAll('.ses-restore').forEach((b) => { b.onclick = () => {
     const p = s.planned.find((x) => x.exId === b.closest('.ses-rm-row').dataset.ex), ex = CATALOG_BY_ID[p.exId];
@@ -128,7 +193,7 @@ export function renderSession(el, ctx) {
     open.i = at; change(); ctx.onOpenExercise(ex);
   }; });
   // „Zakończ trening” – powrót do kalendarza, kafelek dnia z animacją „wykonany” (planView); „Wznów” – zostajemy w treningu
-  el.querySelector('.ses-finish').onclick = () => { s.finished = !s.finished; s.upd = Date.now(); if (s.finished && ctx.onFinished) ctx.onFinished(); else change(); };
+  el.querySelector('.ses-finish').onclick = () => { stopTimer(); s.finished = !s.finished; s.upd = Date.now(); if (s.finished && ctx.onFinished) ctx.onFinished(); else change(); };
   el.querySelector('.ses-remove').onclick = async () => { if (await askConfirm(t('Usunąć zapis treningu?'), t('Z dnia: {d}. Serie i ciężary z tego dnia przepadną.', { d: dateLabel(s.date) }))) ctx.onDelete(); };
   el.querySelectorAll('.ses-ex').forEach((box) => {
     const i = +box.dataset.i, it = s.items[i], ex = CATALOG_BY_ID[it.exId];
@@ -167,12 +232,13 @@ export function renderSession(el, ctx) {
       row.querySelector('.ses-kg')?.addEventListener('change', (e) => setKg(+e.target.value));
       row.querySelectorAll('.ses-step').forEach((b) => { b.onclick = () => setKg((x.kg ?? 0) + +b.dataset.d); });
       row.querySelector('.ses-done').onclick = () => {
-        x.done = !x.done;
-        // ostatnia seria ćwiczenia odhaczona – przechodzimy do następnego niezrobionego
-        let next = ex;
-        if (x.done && itemState(it) === 'done') { open.i = firstOpen(s); next = open.i !== null ? CATALOG_BY_ID[s.items[open.i].exId] : ex; }
-        change(); ctx.onOpenExercise(next);
+        if (timer && timerKey(timer.sid, timer.i, timer.j) === timerKey(s.id, i, +row.dataset.j)) stopTimer();
+        markDone(ctx, i, +row.dataset.j, true);
       };
+      row.querySelector('.ses-timer')?.addEventListener('click', () => {
+        if (timer && timerKey(timer.sid, timer.i, timer.j) === timerKey(s.id, i, +row.dataset.j)) endTimer(true);
+        else { startTimer(s, i, +row.dataset.j); renderSession(el, ctx); }
+      });
     });
   });
 }

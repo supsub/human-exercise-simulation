@@ -1,6 +1,10 @@
 // Interfejs po angielsku. Klucz = tekst polski z kodu (t(…) / T(…) / data-i18n w index.html).
 // Brakujące klucze: node tools/i18n-keys.mjs --missing en
 export default {
+  "▶ Start": "▶ Start",
+  "Gotów?": "Ready?",
+  "Zatrzymaj – zapisze, ile wytrzymano": "Stop – saves how long you held",
+  "Odliczaj czas serii (3 s na przygotowanie)": "Count down the set (3 s to get ready)",
   "kg/hantel": "kg/dumbbell",
   "kg/stronę": "kg/side",
   "na hantel (każdy z dwóch)": "per dumbbell (each of the two)",
