@@ -52,7 +52,8 @@ Aplikacja jest po polsku i po angielsku. Język wybiera się w ⚙ („Język / 
 ## Podgląd funkcji (filmik)
 
 Każda nowa funkcja widoczna dla użytkownika dostaje krótki filmik (kilkanaście–kilkadziesiąt sekund, ekran telefonu, po polsku) w sekcji „Nowości – podgląd” na stronie projektu (`docs/index.html`, link „▶ podgląd” przy wpisie w dzienniku zmian).
-Nagrywa go `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i kliknięcia) dopisujemy do `SCENES` w tym pliku, wynik trafia do `docs/video/<nazwa>.mp4` (+ plakat `.jpg`, ok. 100–200 KB). Wymaga Playwrighta z Chromium i ffmpeg; gdy sieć blokuje CDN – `LIBS=<katalog>` (opis w nagłówku skryptu).
+Film demo na spotkania (16:9, ok. 1 min) – `node tools/preview.cjs demo` (sekcja „Jak to wygląda”); po większej zmianie wyglądu nagrywamy go od nowa (renderowany klatka po klatce: kilkadziesiąt minut bez karty graficznej).
+Podgląd nagrywa `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i kliknięcia) dopisujemy do `SCENES` w tym pliku, wynik trafia do `docs/video/<nazwa>.mp4` (+ plakat `.jpg`, ok. 100–200 KB). Wymaga Playwrighta z Chromium i ffmpeg; gdy sieć blokuje CDN – `LIBS=<katalog>` (opis w nagłówku skryptu).
 
 ## Struktura
 

@@ -36,6 +36,9 @@
     .shots img { width:100%; display:block; }
     .shots figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); }
     .shots .col { display:grid; gap:14px; }
+    .demo { margin:0; background: var(--card); border:1px solid var(--border); border-radius: 14px; overflow:hidden; }
+    .demo video { width:100%; display:block; aspect-ratio: 16 / 9; background:#000; }
+    .demo figcaption { padding: 10px 14px; font-size: 13px; color: var(--muted); }
     .previews { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
     .previews figure { margin:0; background: var(--card); border:1px solid var(--border); border-radius: 14px; overflow:hidden; }
     .previews video { width:100%; display:block; aspect-ratio: 412 / 915; background:#000; }
@@ -92,20 +95,9 @@
 <section>
   <div class="wrap">
     <h2>Jak to wygląda</h2>
-    <p class="sub">Zrzuty ekranu z aktualnej wersji demo.</p>
-    <div class="shots">
-      <figure><img src="img/pushup.png" alt="Pompka wybrana w planie"><figcaption>Ćwiczenie wybrane z planu: animacja na modelu, pasek faz ruchu i oddechu, a w panelu opis, typowe błędy i figura (przód i tył) z pracującymi mięśniami.</figcaption></figure>
-      <div class="col">
-        <figure><img src="img/mistake.png" alt="Błąd techniki – kolana do środka"><figcaption>Typowy błąd: kolana uciekają do środka w przysiadzie. Przeciążone więzadła kolana są zaznaczone na czerwono.</figcaption></figure>
-        <figure><img src="img/bench.png" alt="Wyciskanie sztangi leżąc"><figcaption>Każde z 48 ćwiczeń ma animację z rekwizytami – tu wyciskanie sztangi na ławce.</figcaption></figure>
-      </div>
-    </div>
-    <div class="shots" style="margin-top:14px">
-      <figure><img src="img/plan.png" alt="Plan treningowy"><figcaption>Plan: treningi FBW A/B/C, 4 treningi w tygodniu → automatyczny 3-tygodniowy cykl, w którym każdy wariant wypada 4 razy. Model pokazuje średnie tygodniowe obciążenie mięśni.</figcaption></figure>
-      <div class="col">
-        <figure><img src="img/picker.png" alt="Wybór ćwiczeń"><figcaption>Dodawanie ćwiczeń: na górze listy są te, które uzupełniają braki w planie; najechanie pokazuje mięśnie na modelu.</figcaption></figure>
-      </div>
-    </div>
+    <p class="sub">Film demo (ok. 1 min, 1920×1080) – do pokazania na spotkaniu: plan, animacje 3D, błędy techniki, analiza, trening dnia z minutnikiem.</p>
+    <figure class="demo"><video src="video/demo.mp4" poster="video/demo.jpg" controls muted playsinline preload="metadata"></video>
+      <figcaption>Nagrywany automatycznie z aktualnej wersji aplikacji: <code>node tools/preview.cjs demo</code> – zawsze pokazuje to, co jest naprawdę. <a href="video/demo.mp4" download>Pobierz MP4</a> (do odtworzenia bez internetu).</figcaption></figure>
   </div>
 </section>
 
@@ -252,6 +244,7 @@
         <tr><td>24.11.2026</td><td>0.9.5</td><td>Lista ćwiczeń bez tekstów-podpowiedzi i ciaśniej na telefonie. Wydech lepiej widoczny: z ust wypływa biały, rozpływający się obłoczek (dawne drobne kropki ginęły na jaśniejszym tle).</td></tr>
         <tr><td>24.11.2026</td><td>0.9.6</td><td>Wydech widać na twarzy: usta płynnie otwierają się w lekkie „o” (wydmuchiwanie powietrza) i zamykają po wydechu; obłoczki przy ustach delikatniejsze.</td></tr>
         <tr><td>24.11.2026</td><td>0.10</td><td>Twoja twarz na modelu (przycisk 🙂): wybierasz zdjęcie, dotykasz twarzy (przybliżenie), potem oczu, nosa i ust. Twarz jest prostowana (przechył i obrót głowy), dopasowana do kształtu głowy i podana w odcieniu skóry modelu; przy wydechu usta lekko się otwierają. Zdjęcie nie opuszcza urządzenia – w przeglądarce zostaje tylko gotowa tekstura twarzy.</td></tr>
+        <tr><td>06.12.2026</td><td>0.36.2</td><td>Film demo zamiast statycznych zrzutów w „Jak to wygląda”: ok. 1 min w 1920×1080 z planszami, podpisami rozdziałów i kursorem – plan, animacja 3D, błędy techniki, analiza, trening dnia, minutnik. Nagrywany automatycznie (<code>tools/preview.cjs demo</code>) klatka po klatce, więc płynny także na maszynie bez karty graficznej.</td></tr>
         <tr><td>06.12.2026</td><td>0.36.1</td><td>Podgląd nowych funkcji: sekcja „Nowości – podgląd” z krótkimi nagraniami z telefonu (minutnik serii, ciężar na hantel czy łącznie). Nagrania robi automatycznie <code>tools/preview.cjs</code> (Playwright + ffmpeg, stuknięcia widoczne jako kółko).</td></tr>
         <tr><td>06.12.2026</td><td>0.36.0</td><td>Minutnik w treningu dnia przy ćwiczeniach na czas (deska, deska bokiem, spacer farmera): „▶ Start” przy serii – 3 s na przyjęcie pozycji, potem odliczanie; na koniec dźwięk i wibracja, seria sama się odhacza. „■ Stop” wcześniej zapisuje faktycznie wytrzymany czas (w czasie przygotowania – anuluje). Ekran nie gaśnie w trakcie odliczania. <a href="#nowosci">▶ podgląd</a></td></tr>
         <tr><td>06.12.2026</td><td>0.35.1</td><td>Przełącznik „+ Obciążenie” przy modelu 3D znów pokazuje samą podpowiedź, jak dociążyć – bez opisu „ciężar: …” (zostaje w treningu dnia i w szczegółach ćwiczenia).</td></tr>
