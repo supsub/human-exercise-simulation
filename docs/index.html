@@ -36,6 +36,11 @@
     .shots img { width:100%; display:block; }
     .shots figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); }
     .shots .col { display:grid; gap:14px; }
+    .previews { display:grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .previews figure { margin:0; background: var(--card); border:1px solid var(--border); border-radius: 14px; overflow:hidden; }
+    .previews video { width:100%; display:block; aspect-ratio: 412 / 915; background:#000; }
+    .previews figcaption { padding: 8px 12px; font-size: 13px; color: var(--muted); }
+    .previews figcaption b { color: var(--text); }
     .flow { display:flex; align-items:stretch; gap: 10px; flex-wrap: wrap; }
     .flow .step { flex:1; min-width: 180px; }
     .flow .arrow { align-self:center; color: var(--muted); font-size: 22px; }
@@ -100,6 +105,17 @@
       <div class="col">
         <figure><img src="img/picker.png" alt="Wybór ćwiczeń"><figcaption>Dodawanie ćwiczeń: na górze listy są te, które uzupełniają braki w planie; najechanie pokazuje mięśnie na modelu.</figcaption></figure>
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="nowosci">
+  <div class="wrap">
+    <h2>Nowości – podgląd</h2>
+    <p class="sub">Krótkie nagrania nowych funkcji na ekranie telefonu (kółko = stuknięcie). Nagrywane automatycznie: <code>node tools/preview.cjs &lt;nazwa&gt;</code>.</p>
+    <div class="previews">
+      <figure><video src="video/timer.mp4" poster="video/timer.jpg" controls muted loop playsinline preload="none"></video><figcaption><b>0.36.0 · Minutnik serii na czas.</b> „▶ Start” przy desce: 3 s na przygotowanie, odliczanie, seria sama się odhacza; „■ Stop” zapisuje wytrzymany czas.</figcaption></figure>
+      <figure><video src="video/weight-basis.mp4" poster="video/weight-basis.jpg" controls muted loop playsinline preload="none"></video><figcaption><b>0.35.0 · Ciężar na hantel czy łącznie.</b> W treningu dnia opis, jak wpisywać ciężar; w skrócie serii „kg/hantel”, przy sztandze „łącznie ze sztangą”.</figcaption></figure>
     </div>
   </div>
 </section>
@@ -236,9 +252,10 @@
         <tr><td>24.11.2026</td><td>0.9.5</td><td>Lista ćwiczeń bez tekstów-podpowiedzi i ciaśniej na telefonie. Wydech lepiej widoczny: z ust wypływa biały, rozpływający się obłoczek (dawne drobne kropki ginęły na jaśniejszym tle).</td></tr>
         <tr><td>24.11.2026</td><td>0.9.6</td><td>Wydech widać na twarzy: usta płynnie otwierają się w lekkie „o” (wydmuchiwanie powietrza) i zamykają po wydechu; obłoczki przy ustach delikatniejsze.</td></tr>
         <tr><td>24.11.2026</td><td>0.10</td><td>Twoja twarz na modelu (przycisk 🙂): wybierasz zdjęcie, dotykasz twarzy (przybliżenie), potem oczu, nosa i ust. Twarz jest prostowana (przechył i obrót głowy), dopasowana do kształtu głowy i podana w odcieniu skóry modelu; przy wydechu usta lekko się otwierają. Zdjęcie nie opuszcza urządzenia – w przeglądarce zostaje tylko gotowa tekstura twarzy.</td></tr>
-        <tr><td>06.12.2026</td><td>0.36.0</td><td>Minutnik w treningu dnia przy ćwiczeniach na czas (deska, deska bokiem, spacer farmera): „▶ Start” przy serii – 3 s na przyjęcie pozycji, potem odliczanie; na koniec dźwięk i wibracja, seria sama się odhacza. „■ Stop” wcześniej zapisuje faktycznie wytrzymany czas (w czasie przygotowania – anuluje). Ekran nie gaśnie w trakcie odliczania.</td></tr>
+        <tr><td>06.12.2026</td><td>0.36.1</td><td>Podgląd nowych funkcji: sekcja „Nowości – podgląd” z krótkimi nagraniami z telefonu (minutnik serii, ciężar na hantel czy łącznie). Nagrania robi automatycznie <code>tools/preview.cjs</code> (Playwright + ffmpeg, stuknięcia widoczne jako kółko).</td></tr>
+        <tr><td>06.12.2026</td><td>0.36.0</td><td>Minutnik w treningu dnia przy ćwiczeniach na czas (deska, deska bokiem, spacer farmera): „▶ Start” przy serii – 3 s na przyjęcie pozycji, potem odliczanie; na koniec dźwięk i wibracja, seria sama się odhacza. „■ Stop” wcześniej zapisuje faktycznie wytrzymany czas (w czasie przygotowania – anuluje). Ekran nie gaśnie w trakcie odliczania. <a href="#nowosci">▶ podgląd</a></td></tr>
         <tr><td>06.12.2026</td><td>0.35.1</td><td>Przełącznik „+ Obciążenie” przy modelu 3D znów pokazuje samą podpowiedź, jak dociążyć – bez opisu „ciężar: …” (zostaje w treningu dnia i w szczegółach ćwiczenia).</td></tr>
-        <tr><td>06.12.2026</td><td>0.35.0</td><td>Ciężar „na hantel” czy „łącznie”: w treningu dnia nad seriami opis, jak wpisywać ciężar (hantle – na każdy z dwóch hantli; goblet, wiosłowanie jednorącz, prostowanie nad głową – jeden hantel; rozpiętki na wyciągu – na każdą stronę; sztanga – łącznie ze sztangą; maszyny, wyciąg i dociążenie – łącznie). W skrótach serii i w kalendarzu „12 kg/hantel”, w szczegółach ćwiczenia „ciężar: …”.</td></tr>
+        <tr><td>06.12.2026</td><td>0.35.0</td><td>Ciężar „na hantel” czy „łącznie”: w treningu dnia nad seriami opis, jak wpisywać ciężar (hantle – na każdy z dwóch hantli; goblet, wiosłowanie jednorącz, prostowanie nad głową – jeden hantel; rozpiętki na wyciągu – na każdą stronę; sztanga – łącznie ze sztangą; maszyny, wyciąg i dociążenie – łącznie). W skrótach serii i w kalendarzu „12 kg/hantel”, w szczegółach ćwiczenia „ciężar: …”. <a href="#nowosci">▶ podgląd</a></td></tr>
         <tr><td>29.11.2026</td><td>0.34.2</td><td>Mięśnie głębokie nie przebijają się już przez drążek, ławkę ani inne rekwizyty przed ćwiczącym: rysowane osobnym przebiegiem, w którym zasłaniają je rekwizyty i otoczenie, a ciało nie (dalej widoczne „przez skórę”).</td></tr>
         <tr><td>29.11.2026</td><td>0.34.1</td><td>Analiza: mięśnie głębokie w szczegółach partii wyróżnione kolorem (lodowato-niebieskie tło, przerywana ramka, nazwa w kolorze widoku „przez skórę”) – rozróżnialne od zwykłych na pierwszy rzut oka.</td></tr>
         <tr><td>29.11.2026</td><td>0.34.0</td><td>W trakcie ćwiczenia pracujące mięśnie głębokie (biodrowo-lędźwiowy, obszerny pośredni uda) są widoczne na modelu „przez skórę” w kolorze pracy – jak mięśnie powierzchniowe (np. unoszenie nóg w zwisie, przysiad); gdy prawie nie pracują – niewidoczne. Wskazane z analizy – na biało.</td></tr>
