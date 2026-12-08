@@ -106,6 +106,19 @@ function showCurrentExercise(ses) {
   const ex = it && CATALOG_BY_ID[it.exId];
   if (ex) selectExercise(ex, 'plan');
 }
+// wejście do treningu („Wróć do treningu”, „Zacznij trening”): lista przewija się do bieżącego (rozwiniętego) ćwiczenia –
+// inaczej zostaje przewinięta tam, gdzie był przycisk w kalendarzu (często na końcu). Nad nim widać skrawek poprzedniego.
+function revealCurrent() {
+  requestAnimationFrame(() => {
+    let sc = ui.calendar;
+    while (sc && !(sc.scrollHeight > sc.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+    if (!sc || sc === document.documentElement) sc = document.scrollingElement;
+    const card = ui.calendar.querySelector('.ses-ex.open');
+    const first = !card || card === ui.calendar.querySelector('.ses-ex');
+    const top = sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top;
+    sc.scrollTop = first ? 0 : Math.max(0, sc.scrollTop + card.getBoundingClientRect().top - top - 36);
+  });
+}
 const openSession = () => (openSessionId && store.sessions?.find((x) => x.id === openSessionId)) || null;
 let listHover = null;       // ćwiczenie wskazane na liście (podgląd mięśni)
 let muscleHover = null;     // mięsień wskazany w panelu
@@ -265,7 +278,7 @@ function render() {
       onStart: (iso, wid) => {   // trening dnia: kopia szablonu z planu (z ostatnio użytymi ciężarami)
         const sesNew = sessionFromWorkout(workout(wid), activeOn(iso)?.plan ?? p, iso, store.sessions ?? []);
         (store.sessions ??= []).push(sesNew);
-        openSessionId = sesNew.id; focusId = wid ?? null; render(); showCurrentExercise(sesNew);
+        openSessionId = sesNew.id; focusId = wid ?? null; render(); showCurrentExercise(sesNew); revealCurrent();
       },
       onQuickDone: (iso, wid) => {   // szybkie „wykonany”: trening z planu, wszystkie serie odhaczone, bez otwierania
         const q = sessionFromWorkout(workout(wid), activeOn(iso)?.plan ?? p, iso, store.sessions ?? []);
@@ -290,7 +303,7 @@ function render() {
       onUndo: (id) => { store.sessions = store.sessions.filter((x) => x.id !== id); render(); },
       onOpen: (id) => {
         const ses = store.sessions.find((x) => x.id === id);
-        openSessionId = id; focusId = ses?.workoutId ?? null; if (focusId && !workout(focusId)) focusId = null; render(); showCurrentExercise(ses);
+        openSessionId = id; focusId = ses?.workoutId ?? null; if (focusId && !workout(focusId)) focusId = null; render(); showCurrentExercise(ses); revealCurrent();
       } });
   }
   renderAnalysis(p);
