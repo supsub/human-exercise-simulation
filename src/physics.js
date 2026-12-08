@@ -4,7 +4,8 @@ import * as THREE from 'three';
 //  1. sprzęt (drążek/sztanga, hantle, hantel oburącz) nie wchodzi w ciało – poza trzymającymi go dłońmi/przedramionami,
 //  2. dłonie nie wchodzą w tułów, głowę, miednicę ani uda,
 //  3. nic nie przechodzi przez podłogę (stopy, kolana, dłonie, talerze sztangi),
-//  5. ciało nie wchodzi w sprzęt, 6. stawy w anatomicznym zakresie, 7. plecy na oparciu (rest).
+//  5. ciało nie wchodzi w sprzęt, 6. stawy w anatomicznym zakresie, 7. plecy na oparciu (rest),
+//  8. podparcie – ciało i stopy nie lewitują nad podłogą / sprzętem (supportGaps).
 // Ciało = bryły kolizyjne skóry z body.js (elipsoidy i kapsuły). Zwraca listę naruszeń { what, part, depth }.
 
 const _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -213,6 +214,53 @@ export function checkPose(body, pose, tol = 0.012) {
     if (y < -0.02) { issues.push({ what: `${name} pod podłogą`, part: 'floor', depth: -y }); break; }
   }
   return issues;
+}
+
+// 8. podparcie: ciało nie lewituje. Odległość (szczelina) części ciała od podpór: podłogi, sprzętu (box), drążków / poręczy (cyl).
+//    supportGaps zwraca najmniejszą szczelinę całego ciała i każdej stopy osobno (podeszwa, grzbiet stopy, dół goleni).
+//    Reguły (tools/sheet.html?check): w każdej chwili coś musi dotykać podpory (szczelina ≤ 1,2 cm), a stopa nie może
+//    „wisieć” tuż nad podporą – albo stoi (≤ 1,2 cm), albo jest wyraźnie uniesiona (≥ 6 cm w którejś chwili cyklu).
+const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+const DIRS = [];
+for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push(new THREE.Vector3(x, y, z).normalize());
+function gapTo(scenery, p, r = 0) {
+  let g = p.y - r;                                              // podłoga
+  for (const d of scenery) {
+    if (d.box) g = Math.min(g, boxDist(d, p) - r);
+    else if (d.cyl) {
+      _v.set(...d.cyl[0]); _w.set(...d.cyl[1]).sub(_v);
+      const t = Math.max(0, Math.min(1, _a.copy(p).sub(_v).dot(_w) / _w.lengthSq()));
+      g = Math.min(g, _b.copy(_v).addScaledVector(_w, t).distanceTo(p) - (d.r ?? 0.02) - r);
+    }
+  }
+  return g;
+}
+export function supportGaps(body, scenery = []) {
+  body.root.updateWorldMatrix(true, true);
+  const pt = (n) => body.points[n].getWorldPosition(new THREE.Vector3());
+  let all = Infinity;
+  for (const c of body.colliders) {
+    if (c.kind === 'ell') for (const d of DIRS) all = Math.min(all, gapTo(scenery, c.mesh.localToWorld(_p.copy(d))));
+    else for (let y = -c.half; y <= c.half + 1e-6; y += Math.max(0.03, c.half / 4)) all = Math.min(all, gapTo(scenery, c.mesh.localToWorld(new THREE.Vector3(0, y, 0)), c.r));
+  }
+  for (const S of ['L', 'R']) all = Math.min(all, gapTo(scenery, pt('hand' + S), 0.03));
+  const feet = {};
+  for (const S of ['L', 'R']) {
+    const toe = pt('toe' + S), heel = pt('heel' + S), ankle = body.joints['ankle' + S].getWorldPosition(new THREE.Vector3());
+    let g = Infinity;
+    for (let k = 0; k <= 6; k++) {
+      const sole = heel.clone().lerp(toe, k / 6);
+      g = Math.min(g, gapTo(scenery, sole, 0.005));
+      // grzbiet stopy: ok. 4 cm nad podeszwą po stronie kostki (np. tylna stopa na ławce w przysiadzie bułgarskim)
+      g = Math.min(g, gapTo(scenery, ankle.clone().lerp(sole, 0.5), 0.045));
+    }
+    // dolna część goleni (np. górna noga w desce kopenhaskiej leży na ławce wewnętrzną stroną kostki)
+    const shin = body.colliders.find((c) => c.part === 'shin' + S);
+    if (shin) for (const y of [-shin.half, -shin.half / 2]) g = Math.min(g, gapTo(scenery, shin.mesh.localToWorld(new THREE.Vector3(0, y, 0)), shin.r));
+    feet[S] = g;
+    all = Math.min(all, g);
+  }
+  return { all, feet };
 }
 
 // 6. zakresy ruchu w stawach (anatomiczne maksimum dorosłego, z małym zapasem) – kąty z pozy po IK.

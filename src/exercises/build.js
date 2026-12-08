@@ -168,7 +168,7 @@ export function animated({ id, type = 'lower', steps, pose, camera = 'stand', sc
   const cat = CATALOG_BY_ID[id];
   const mistakes = (MISTAKES[id] ?? []).map((m) => engineMistake(m, cat.muscles));
   return defineExercise({
-    id,
+    id, type,
     name: cat.name,
     description: cat.how,
     cues: [cat.tip, ...cues],

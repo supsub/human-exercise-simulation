@@ -89,6 +89,7 @@ Automatycznie – `tools/sheet.html?check` musi zwrócić „OK – brak narusze
 
 - [ ] sprzęt (sztanga, hantle, hantel oburącz) nie wchodzi w ciało, dłonie nie wchodzą w tułów, głowę ani uda
 - [ ] nogi nie nachodzą na siebie, nic nie przechodzi przez podłogę
+- [ ] **nic nie lewituje**: w każdej chwili coś dotyka podpory (podłoga, ławka, drążek; szczelina ≤ 1,2 cm), a stopa albo stoi, albo jest wyraźnie uniesiona (≥ 6 cm) – nie „wisi” kilka cm nad podłogą czy ławką (wyjątek: chód). W rozkroku (wykrok, przysiad bułgarski) biodro w górze ustawiamy przez `hipReach` – wyżej noga nie sięga stopą do podłogi. Diagnostyka szczelin: `tools/sheet.html?gaps`
 - [ ] podeszwy leżą płasko na płycie suwnicy (pięta i palce ±1 cm); w zwisie (`hang: true`) stopy cały czas ≥ 10 cm nad podłogą
 - [ ] ciało, dłonie i stopy (cała podeszwa i śródstopie) nie wchodzą w sprzęt: ławki, siedziska, podnóżki, oparcia
 - [ ] ciało nie wchodzi w drążki, poręcze, wałki i słupki sprzętu (z zapasem na mięśnie wyglądu organicznego); elementy, które mają dociskać ciało (wałek na kostki), oznaczamy `contact: true`

@@ -72,6 +72,7 @@
           const found = new Map();
           const thumbs = new Set(), widths = [];
           let maxMove = 0;
+          const gap = { all: 0, allT: 0, L: [], R: [] };   // podparcie (physics.supportGaps)
           for (let i = 0; i < 60; i++) {
             const t = i / 60;
             const pose = body.resolvePose(ex.pose(sampleExercise(ex, t, v.params.rom ?? 0).depth, { ...v.params, cycleT: t }));
@@ -104,11 +105,21 @@
             const P = Object.fromEntries([...Object.entries(body.points), ...Object.entries(body.joints)].map(([n, o]) => [n, o.getWorldPosition(new THREE.Vector3())]));   // punkty + stawy (łokcie, kolana)
             if (v.id === 'ok') okPts[i] = P;
             else for (const n in P) if (okPts[i]?.[n]) maxMove = Math.max(maxMove, P[n].distanceTo(okPts[i][n]));
+            const sg = physics.supportGaps(body, ex.scenery ?? []);
+            if (sg.all > gap.all) { gap.all = sg.all; gap.allT = t; }
+            gap.L.push(sg.feet.L); gap.R.push(sg.feet.R);
             for (const is of [...checkPose(body, pose), ...checkScenery(body, ex.scenery, pose), ...checkRanges(pose), ...hangIssues, ...railIssues,
               ...(v.id === 'ok' ? checkRest(body, ex.scenery) : [])]) {
               const prev = found.get(is.what);
               if (!prev || is.depth > prev.depth) found.set(is.what, { ...is, t });
             }
+          }
+          // podparcie: ciało nie lewituje; stopa stoi albo jest wyraźnie uniesiona, nie „wisi” tuż nad podłogą / sprzętem
+          // (wyjątek: chód – stopa przenoszona nisko nad podłogą)
+          if (gap.all > 0.012) out.push(`${ex.id} [${v.id}] ciało lewituje – nic go nie podpiera: ${(gap.all * 100).toFixed(1)} cm nad podporą (t=${gap.allT.toFixed(2)})`);
+          if (ex.type !== 'walk') for (const S of ['L', 'R']) {
+            const mx = Math.max(...gap[S]);
+            if (mx > 0.012 && mx < 0.06) out.push(`${ex.id} [${v.id}] stopa ${S} wisi tuż nad podporą: do ${(mx * 100).toFixed(1)} cm (t=${(gap[S].indexOf(mx) / 60).toFixed(2)})`);
           }
           if (v.id !== 'ok' && maxMove < 0.04) out.push(`${ex.id} [${v.id}] błąd prawie niewidoczny – ciało różni się od poprawnej techniki najwyżej o ${(maxMove * 100).toFixed(1)} cm`);
           if (thumbs.size > 1) out.push(`${ex.id} [${v.id}] chwyt zmienia się w trakcie ruchu (nachwyt ↔ podchwyt)`);
@@ -118,6 +129,24 @@
       }
       const pre = document.createElement('pre'); pre.id = 'check';
       pre.textContent = out.length ? out.join('\n') : 'OK – brak naruszeń fizyki';
+      document.body.prepend(pre);
+    }
+    // ?gaps – diagnostyka podparcia: najmniejsza szczelina ciała (max w cyklu) i szczeliny stóp (min–max, cm)
+    if (q.has('gaps')) {
+      const rows = [];
+      for (const ex of list) {
+        let worst = 0, wt = 0; const f = { L: [Infinity, -Infinity], R: [Infinity, -Infinity] }; const band = { L: 0, R: 0 };
+        for (let i = 0; i < 60; i++) {
+          const t = i / 60;
+          body.setPose(body.resolvePose(ex.pose(sampleExercise(ex, t).depth, { cycleT: t })));
+          const g = physics.supportGaps(body, ex.scenery ?? []);
+          if (g.all > worst) { worst = g.all; wt = t; }
+          for (const S of ['L', 'R']) { f[S][0] = Math.min(f[S][0], g.feet[S]); f[S][1] = Math.max(f[S][1], g.feet[S]); if (g.feet[S] > 0.012 && g.feet[S] < 0.06) band[S]++; }
+        }
+        const c = (x) => (x * 100).toFixed(1).padStart(6);
+        rows.push(`${ex.id.padEnd(20)} ciało max ${c(worst)} (t=${wt.toFixed(2)})  L ${c(f.L[0])}..${c(f.L[1])} [${band.L}]  R ${c(f.R[0])}..${c(f.R[1])} [${band.R}]`);
+      }
+      const pre = document.createElement('pre'); pre.id = 'gaps'; pre.textContent = rows.join('\n');
       document.body.prepend(pre);
     }
     // ?grips – tabela chwytu: wnętrze dłoni / kciuk (lewa ręka) na początku (A) i w punkcie B

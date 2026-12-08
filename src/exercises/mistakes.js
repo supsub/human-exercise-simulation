@@ -119,7 +119,7 @@ export const MISTAKES = {
       shift: { trap_upper: 0.5, latissimus: -0.3 }, stress: [] },
   ],
   db_row: [
-    { id: 'twist', name: 'Skręcanie tułowia', B: { ry: -10 },
+    { id: 'twist', name: 'Skręcanie tułowia', B: { twist: 16 },
       what: 'Przy przyciąganiu tułów obraca się, a bark wędruje w górę.',
       why: 'Ruch wykonuje skręt tułowia zamiast pleców, a odcinek lędźwiowy dostaje skręcające obciążenie.',
       fix: 'Barki równolegle do podłogi, ciągnij łokciem w stronę biodra.',
@@ -351,7 +351,7 @@ export const MISTAKES = {
     ROM('Pięty nie dochodzą blisko pośladków.', 'Tył uda nie pracuje w pełnym skurczu.', 'Uginaj nogi do końca, potem powoli opuszczaj.', { biceps_femoris: -0.3 }),
   ],
   adductor: [
-    { id: 'wide', name: 'Za szerokie rozchylenie', A: { hipAbd: 55 },
+    { id: 'wide', name: 'Za szerokie rozchylenie', A: { hipAbd: 55, root: { y: 0.537, z: 0 } },   // biodra osiadają w siedzisku – stopy zostają na podłodze
       what: 'Nogi rozchylają się szerzej, niż pozwala mobilność.', why: 'Przywodziciele są mocno rozciągane pod ciężarem – łatwo o naderwanie.',
       fix: 'Ustaw zakres maszyny tak, żeby czuć rozciągnięcie, ale bez bólu.', shift: {}, stress: [{ joint: 'hip', label: 'Pachwina – przeciążenie' }], camera: [0.6, 1.5, 2.6] },
     { id: 'lean', name: 'Pochylanie tułowia', both: { rx: 15, trunk: 30 },
@@ -538,7 +538,7 @@ export const MISTAKES = {
       stress: [{ joint: 'lumbar', label: 'Krążki – skręt w zgięciu' }] },
   ],
   copenhagen: [
-    { id: 'pike', name: 'Biodra cofnięte do tyłu', both: { thigh: 45, shin: 45 },
+    { id: 'pike', name: 'Biodra cofnięte do tyłu', both: { thigh: 30, shin: 30 },
       what: 'Biodra uciekają do tyłu, a ciało zgina się w pasie.', why: 'Przywodziciele i mięśnie skośne pracują słabiej, a ciężar przechodzi na bark.',
       fix: 'Wypchnij biodra w przód, ciało w jednej linii; zacznij od wersji z kolanem na ławce.', shift: { adductors: -0.35, obliques: -0.25 }, stress: [{ joint: 'shoulder', label: 'Bark podporowy' }] },
   ],

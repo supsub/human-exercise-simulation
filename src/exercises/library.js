@@ -10,6 +10,9 @@ import { scapPose } from './pushup.js';
 
 const D = 180 / Math.PI;
 const FEET = { anchor: { pt: 'ankleL', at: { y: DIMS.ankleHeight, z: 0 } }, foot: 0 };
+// Najwyższe położenie biodra, przy którym noga (lekko ugięta, 98,5% długości) sięga kostką do punktu (dz, ankleY) –
+// w rozkroku biodro wyżej sprawiłoby, że stopa zawisa nad podłogą (IK nie sięga).
+const hipReach = (dz, ankleY) => ankleY + Math.sqrt(Math.max(0, (0.985 * (DIMS.thigh + DIMS.shin)) ** 2 - dz * dz));
 
 // ---------- Scenografia ----------
 const flatBench = [
@@ -48,7 +51,7 @@ const db_bench = animated({
   pose: keyframes({ ...lying, props: { dumbbells: true } }, { shX: -88, abd: 10, el: -6 }, { shX: -12, abd: 58, el: -98 }),
 });
 const inclineSetup = {
-  rx: -55, head: -45, root: { y: 0.56, z: 0.2 }, thigh: -85, shin: 15, foot: 0,
+  rx: -55, head: -45, root: { y: 0.54, z: 0.2 }, thigh: -85, shin: 15, foot: 0,
 };
 const inclineBench = [
   { box: [0, 0.22, 0.25], size: [0.32, 0.44, 0.38] },
@@ -294,18 +297,21 @@ const db_rdl = animated({
 });
 // Wykrok w miejscu (split squat): przednia stopa płasko, tylna na palcach
 function lungePose(d, prm = {}) {
-  const hip = { z: 0.02 + 0.16 * (prm.forward ?? 0) * d, y: 0.92 - 0.38 * d };
   const ankleF = { z: 0.38, y: DIMS.ankleHeight };
   const ankleB = { z: -0.46, y: 0.2 };
+  const top = Math.min(0.92, hipReach(ankleF.z - 0.02, ankleF.y), hipReach(ankleB.z - 0.02, ankleB.y));
+  const hip = { z: 0.02 + 0.16 * (prm.forward ?? 0) * d, y: top - (top - 0.54) * d };
   const kF = twoBoneIK(hip, ankleF, DIMS.thigh, DIMS.shin, +1);
   const kB = twoBoneIK(hip, ankleB, DIMS.thigh, DIMS.shin, +1);
   const g = (a, b) => downAngle(a, b) * D;
-  return makePose({
+  const p = makePose({
     root: { y: hip.y, z: hip.z }, rx: 2, head: 0,
     thigh: [g(hip, kF), g(hip, kB)], shin: [g(kF, ankleF), g(kB, ankleB)], foot: [0, 60],
     arm: 0, fore: 0, abd: 9, pron: 90, props: { dumbbells: true },
     legIn: 16 * (prm.valgus ?? 0) * d,
   });
+  p.joints.legInR = 0;   // koślawienie tylko przedniego kolana – tylna stopa zostaje na podporze
+  return p;
 }
 const lunge = animated({ id: 'lunge', steps: ['Rozkrok, pozycja wysoka', 'Opuszczanie tylnego kolana', 'Dolna pozycja', 'Wstawanie'], pose: lungePose, cameraTarget: [0, 0.75, 0] });
 // Suwnica: platforma jeździ po prowadnicach, więc stopy (kostki) poruszają się po prostej równoległej do nich.
@@ -449,7 +455,7 @@ const band_walk = animated({
     const j = { ...p.joints };
     j.hipL = [p.joints.hipL[0], 0, p.joints.hipL[2] + aL / D];
     j.hipR = [p.joints.hipR[0], 0, p.joints.hipR[2] - aR / D];
-    return { ...p, root: { ...p.root, y: p.root.y + 0.02 * (step + follow) }, joints: j, props: { band: true } };
+    return { ...p, joints: j, props: { band: true } };
   },
   cameraPosition: [0.8, 1.2, 2.8], cameraTarget: [0, 0.6, 0],
 });
@@ -563,18 +569,21 @@ const cg_bench = animated({
 });
 // Przysiad bułgarski: tylna stopa (grzbiet) na ławce, przednia płasko; biodra jadą pionowo w dół
 function bulgarianPose(d, prm = {}) {
-  const hip = { z: 0.0 + 0.1 * (prm.forward ?? 0) * d, y: 0.9 - 0.36 * d };
   const ankleF = { z: 0.42 + 0.12 * (prm.short ?? 0), y: DIMS.ankleHeight };
-  const ankleB = { z: -0.72, y: 0.49 };
+  const ankleB = { z: -0.72, y: 0.472 };   // grzbiet stopy leży na ławce
+  const top = Math.min(0.9, hipReach(ankleF.z, ankleF.y), hipReach(ankleB.z, ankleB.y));
+  const hip = { z: 0.0 + 0.1 * (prm.forward ?? 0) * d, y: top - (top - 0.54) * d };
   const kF = twoBoneIK(hip, ankleF, DIMS.thigh, DIMS.shin, +1);
   const kB = twoBoneIK(hip, ankleB, DIMS.thigh, DIMS.shin, +1);
   const g = (a, b) => downAngle(a, b) * D;
-  return makePose({
+  const p = makePose({
     root: { y: hip.y, z: hip.z }, rx: 10 + (12 + 14 * (prm.forward ?? 0)) * d, trunk: 10 + (12 + 14 * (prm.forward ?? 0)) * d, head: 0,
     thigh: [g(hip, kF), g(hip, kB)], shin: [g(kF, ankleF), g(kB, ankleB)], foot: [0, 175],
     arm: 0, fore: 0, abd: 9, pron: 90, props: { dumbbells: true },
     legIn: 16 * (prm.valgus ?? 0) * d,
   });
+  p.joints.legInR = 0;   // koślawienie tylko przedniego kolana – tylna stopa zostaje na podporze
+  return p;
 }
 const bulgarian = animated({
   id: 'bulgarian', scenery: [{ box: [0, 0.21, -0.95], size: [0.32, 0.42, 0.5] }],   // przednia krawędź ławki za kostką – goleń jej nie dotyka
@@ -640,7 +649,7 @@ const copenhagen = animated({
   id: 'copenhagen', type: 'hold', camera: 'floor', steps: ['Utrzymanie – wdech', 'Utrzymanie – wydech'],
   scenery: [{ box: [0, 0.43, -1.15], size: [0.8, 0.06, 0.32] }, { box: [0.34, 0.2, -1.15], size: [0.06, 0.4, 0.06], color: 'frame' }, { box: [-0.34, 0.2, -1.15], size: [0.06, 0.4, 0.06], color: 'frame' }],   // ławka w poprzek: dolna noga przechodzi pod siedziskiem
   pose: keyframes({ rx: 78, ry: 90, head: 78, abd: [0, 90], el: [0, -90], arm: [78, undefined], hipAbd: [0, 18],
-    anchor: { pt: 'elbowR', at: { y: 0.06, z: 0.3 } }, anchor2: { pt: 'ankleL', y: 0.53 } }, {}, {}),
+    anchor: { pt: 'elbowR', at: { y: 0.06, z: 0.3 } }, anchor2: { pt: 'ankleL', y: 0.512 } }, {}, {}),
   cameraPosition: [2.6, 1.2, 0.4], cameraTarget: [0, 0.35, -0.4],
 });
 // Wspięcia jednonóż: stopa na podłodze, druga noga zgięta w tył, hantel w ręce po stronie ćwiczącej nogi
