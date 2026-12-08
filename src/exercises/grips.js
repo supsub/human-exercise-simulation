@@ -58,9 +58,23 @@ export const GRIPS = {
   crunch: { expect: '*' },
   leg_raise: { expect: 'przód/środek', pron: 180 },              // zwis nachwytem
   farmer: { expect: 'środek/przód' },
+  back_squat: { expect: '*' },                                   // dłonie na sztandze za karkiem
+  bb_curl: { expect: 'przód/zewn' },                             // podchwyt
+  chinup: { expect: 'tył/zewn' },                                // zwis podchwytem: wnętrza dłoni do twarzy
+  skull_crusher: { expect: '*' },
+  cg_bench: { expect: 'stopy/środek' },
+  bulgarian: { expect: 'środek/przód' },
+  inverted_row: { expect: '*' },
   // warianty z obciążeniem (index.js): chwyt jak w ćwiczeniu bazowym; wspięcia – hantle jak u farmera, talerz przy klatce – dłonie na brzegach
+  scap_pushup: { expect: 'przód/środek' },                       // dłonie płasko na podłodze jak w pompce
+  y_raise: { expect: '*', pron: 90 },                            // kciuki w górę (w literę Y)
+  pallof: { expect: '*' },                                       // obie dłonie na jednym uchwycie
+  woodchop: { expect: '*' },
+  copenhagen: { expect: '*', grip: 0.5 },
+  sl_calf: { expect: 'środek/przód', pron: 90 },
+  glute_bridge: { expect: '*', grip: 0.3 },                      // dłonie płasko na podłodze przy biodrach
   pushup_weighted: { expect: 'przód/środek' }, plank_weighted: { expect: '*' }, dips_weighted: { expect: 'środek/przód' },
-  pullup_weighted: { expect: 'przód/środek' }, calf_raise_weighted: { expect: 'środek/przód' },
+  pullup_weighted: { expect: 'przód/środek' }, chinup_weighted: { expect: 'tył/zewn' }, calf_raise_weighted: { expect: 'środek/przód' },
   crunch_weighted: { expect: '*' }, back_ext_weighted: { expect: '*' },
 };
 

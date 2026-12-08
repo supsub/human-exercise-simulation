@@ -135,9 +135,10 @@ const tests = {
     $('.add-ex').click();
     await waitFor(() => $('#picker-search'), 'wyszukiwarka');
     $('#picker-search').value = 'deska'; $('#picker-search').dispatchEvent(new (win().Event)('input'));
-    await waitFor(() => $('#picker-list .pick')?.textContent.includes('Deska'), 'deska na liście');
-    check(/30 s/.test($('#picker-list .quick-add').title), `podpowiedź szybkiego dodania bez sekund: ${$('#picker-list .quick-add').title}`);
-    $('#picker-list .quick-add').click();
+    await waitFor(() => $('#picker-list .pick[data-id="plank"]'), 'deska na liście');
+    const qa = $('#picker-list .pick[data-id="plank"] .quick-add');   // „deska” pasuje też do deski bokiem / kopenhaskiej
+    check(/30 s/.test(qa.title), `podpowiedź szybkiego dodania bez sekund: ${qa.title}`);
+    qa.click();
     await waitFor(() => data()?.workouts[0]?.items.length === 1, 'deska w treningu');
     check(data().workouts[0].items[0].reps === 30, `deska dodana z ilością ${data().workouts[0].items[0].reps} zamiast 30 s`);
     $('#picker-close').click();

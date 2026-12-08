@@ -54,6 +54,27 @@ function pose(depth, p = {}) {
   };
 }
 
+// Pompka łopatkowa: ręce proste, ruch tylko w łopatkach – barki wysuwają się w przód tułowia (protract),
+// więc przy nieruchomych dłoniach klatka unosi się i opada o kilka cm. Błąd 'bend' – zginanie łokci.
+export function scapPose(depth, p = {}) {
+  const sag = 0.12 * (p.sag ?? 0);
+  const protract = lerp(-0.025, 0.05, depth);
+  const reach = ARM * (0.995 - 0.09 * (p.bend ?? 0) * depth);
+  const eff = (th) => { const q = plank(th, sag); return add(q.shoulder, rotX({ z: protract, y: 0 }, q.rxT)); };
+  const theta = bisect((th) => { const s = eff(th); return Math.hypot(s.z - WRIST.z, s.y - WRIST.y); }, 0.0, 1.2, reach, 40);
+  const { rxP, rxT, root } = plank(theta, sag);
+  const shoulder = eff(theta);
+  const elbow = twoBoneIK(shoulder, WRIST, DIMS.upperArm, DIMS.forearm, -1);
+  const upper = downAngle(shoulder, elbow), fore = downAngle(elbow, WRIST), hand = -Math.PI / 2;
+  const shoulderL = upper - rxT, elbowL = fore - upper, wristL = -(hand - fore);
+  return {
+    root: { y: root.y, z: root.z, rx: rxP },
+    joints: { lumbar: rxT - rxP, shoulderL, shoulderR: shoulderL, elbowL, elbowR: elbowL, wristL, wristR: wristL,
+      armOutL: 0.1, armOutR: 0.1, neck: -0.25 - 0.2 * depth, ankleL: 0.15, ankleR: 0.15 },
+    pron: 180, grip: 0, protract, props: {},
+  };
+}
+
 export default defineExercise({
   id: 'pushup',
   name: 'Pompka',

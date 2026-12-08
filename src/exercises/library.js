@@ -3,6 +3,7 @@ import { DIMS } from '../dims.js';
 import { twoBoneIK, downAngle } from '../kinematics.js';
 import squat from './squat.js';
 import curl from './curl.js';
+import { scapPose } from './pushup.js';
 
 // Animacje wszystkich ćwiczeń katalogu poza pompką, przysiadem i uginaniem (te mają własne pliki z typowymi błędami).
 // Konwencje kątów: patrz build.js.
@@ -511,6 +512,166 @@ const farmer = animated({
   },
 });
 
+// ---------- Nowe ćwiczenia (grupa 1: klasyki) ----------
+// Przysiad ze sztangą na plecach: ruch nóg i tułowia jak w przysiadzie, sztanga na czworobocznych, dłonie trzymają ją (IK, body.js)
+const back_squat = animated({
+  id: 'back_squat', camera: 'stand',
+  steps: ['Sztanga na plecach, wyprost', 'Zejście w dół', 'Dolna pozycja', 'Wstawanie'],
+  pose: (d, prm = {}) => {
+    const p = squat.pose(d, { valgus: 0.32 * (prm.valgus ?? 0), round: 0.5 * (prm.round ?? 0), heels: 0.3 * (prm.heels ?? 0) });
+    const j = { ...p.joints };
+    j.shoulderL = [-0.2, 0, 1.3]; j.shoulderR = [-0.2, 0, -1.3]; j.elbowL = j.elbowR = -1.9;   // punkt startowy dla IK chwytu
+    j.neck = -p.root.rx * 0.65;
+    return { ...p, joints: j, grip: 1, props: { bar: { len: 1.8, on: 'back', w: 0.78 } } };
+  },
+  cameraTarget: [0, 0.85, 0],
+});
+// Uginanie ze sztangą: ruch jak uginanie z hantlami, sztanga podchwytem na szerokość barków
+const bb_curl = animated({
+  id: 'bb_curl', type: 'lift',
+  steps: ['Sztanga opuszczona, podchwyt', 'Uginanie', 'Szczytowe napięcie', 'Opuszczanie'],
+  pose: (d, p = {}) => {
+    const out = curlPose(d, { ...p, swing: 0.35 * (p.swing ?? 0), elbowsFwd: 0.7 * (p.elbowsFwd ?? 0) });
+    const fwd = -0.25 * (1 - d);          // na dole sztanga przed udami, nie w nich
+    const j = { ...out.joints };
+    j.shoulderL = [j.shoulderL[0] + fwd, 0, 0.05]; j.shoulderR = [j.shoulderR[0] + fwd, 0, -0.05];
+    return { ...out, joints: j, props: { bar: { len: 1.3, plates: 0.15, width: 0.5, grip: 'under' } } };
+  },
+  cameraPosition: [2.5, 1.4, 1.7], cameraTarget: [0, 1.05, 0.1],
+});
+// Podciąganie podchwytem: jak podciąganie, dłonie węższe (na szerokość barków), łokcie idą w dół przed tułowiem
+const chinupKeys = keyframes({ anchor: { pt: 'handL', at: { y: BAR_H, z: 0 } }, thigh: -10, shin: 30, grip: 1, pron: 0, abd: -6 },
+  { arm: 180, fore: 180, rx: 0, trunk: 0 }, { arm: 345, fore: 196, rx: -10, trunk: -12, head: -5 });
+const chinup = animated({
+  id: 'chinup', type: 'lift', camera: 'hang', scenery: pullBar(), hang: true,
+  steps: ['Zwis podchwytem', 'Podciąganie', 'Broda nad drążkiem', 'Opuszczanie'],
+  pose: (d, p = {}, m) => kipSwing(chinupKeys(d, p, m), p.kip ?? 0, p.cycleT),
+});
+// Wyciskanie francuskie: leżenie jak przy wyciskaniu, ramiona lekko za głową, ruch tylko w łokciach (sztanga do czoła)
+const skull_crusher = animated({
+  id: 'skull_crusher', camera: 'lie', scenery: flatBench,
+  steps: ['Sztanga nad barkami', 'Uginanie łokci – sztanga do czoła', 'Rozciągnięcie tricepsa', 'Prostowanie ramion'],
+  pose: keyframes({ ...lying, grip: 1, props: { bar: { len: 1.2, plates: 0.13, width: 0.3 } } },
+    { shX: -100, abd: 4, el: -4 }, { shX: -112, abd: 4, el: -118 }),
+});
+// Wyciskanie wąsko: jak wyciskanie leżąc, chwyt ok. 45 cm (dłonie pod barkami), łokcie blisko tułowia
+const cg_bench = animated({
+  id: 'cg_bench', camera: 'lie', scenery: flatBench,
+  steps: ['Sztanga nad klatką', 'Opuszczanie – łokcie przy tułowiu', 'Sztanga przy klatce', 'Wyciskanie'],
+  pose: keyframes({ ...lying, props: { bar: { len: 1.6, press: true } } },
+    { hands: { w: 0.46, y: 1.12, z: -0.15, pole: [0.5, -1, 0.5] } }, { hands: { w: 0.46, y: 0.72, z: -0.04, pole: [0.5, -1, 0.5] } }),
+});
+// Przysiad bułgarski: tylna stopa (grzbiet) na ławce, przednia płasko; biodra jadą pionowo w dół
+function bulgarianPose(d, prm = {}) {
+  const hip = { z: 0.0 + 0.1 * (prm.forward ?? 0) * d, y: 0.9 - 0.36 * d };
+  const ankleF = { z: 0.42 + 0.12 * (prm.short ?? 0), y: DIMS.ankleHeight };
+  const ankleB = { z: -0.72, y: 0.49 };
+  const kF = twoBoneIK(hip, ankleF, DIMS.thigh, DIMS.shin, +1);
+  const kB = twoBoneIK(hip, ankleB, DIMS.thigh, DIMS.shin, +1);
+  const g = (a, b) => downAngle(a, b) * D;
+  return makePose({
+    root: { y: hip.y, z: hip.z }, rx: 10 + (12 + 14 * (prm.forward ?? 0)) * d, trunk: 10 + (12 + 14 * (prm.forward ?? 0)) * d, head: 0,
+    thigh: [g(hip, kF), g(hip, kB)], shin: [g(kF, ankleF), g(kB, ankleB)], foot: [0, 175],
+    arm: 0, fore: 0, abd: 9, pron: 90, props: { dumbbells: true },
+    legIn: 16 * (prm.valgus ?? 0) * d,
+  });
+}
+const bulgarian = animated({
+  id: 'bulgarian', scenery: [{ box: [0, 0.21, -0.95], size: [0.32, 0.42, 0.5] }],   // przednia krawędź ławki za kostką – goleń jej nie dotyka
+  steps: ['Tylna stopa na ławce', 'Opuszczanie bioder', 'Dolna pozycja', 'Wstawanie'], pose: bulgarianPose,
+  cameraPosition: [2.6, 1.3, 1.4], cameraTarget: [0, 0.65, -0.1],
+});
+// Wiosłowanie odwrotne: drążek na wysokości ok. 1 m, pięty na podłodze, ciało proste; dłonie na drążku (anchor), pochylenie dobiera anchor2
+const INV_BAR = 1.0;
+const inverted_row = animated({
+  id: 'inverted_row', type: 'lift', camera: 'floor',
+  scenery: [{ cyl: [[-0.75, INV_BAR, 0], [0.75, INV_BAR, 0]], r: 0.018 }, { cyl: [[0.75, 0, 0], [0.75, INV_BAR + 0.05, 0]], r: 0.035, color: 'frame' },
+    { cyl: [[-0.75, 0, 0], [-0.75, INV_BAR + 0.05, 0]], r: 0.035, color: 'frame' }],
+  steps: ['Zwis pod drążkiem, ciało proste', 'Przyciąganie klatki do drążka', 'Ściągnięte łopatki', 'Opuszczanie'],
+  // leżenie tyłem (rx −90 = poziomo, stopy w +z), tułów uniesiony ~20°, nogi w linii; dłonie na drążku nad klatką
+  pose: keyframes({ rx: -70, thigh: -70, shin: -70, foot: -70, grip: 1, abd: 14,
+    anchor: { pt: 'handL', at: { y: INV_BAR, z: 0 } }, anchor2: { pt: 'heelL', y: 0.0 } },
+  { arm: 200, fore: 200, head: -70 }, { arm: 305, fore: 182, head: -62 }),   // dłonie nad dolną częścią klatki; na górze łokcie w dół wzdłuż tułowia
+  cameraPosition: [2.7, 1.5, 2.2], cameraTarget: [0, 0.5, 0.65],
+});
+
+// ---------- Nowe ćwiczenia (grupa 2: prehab i core) ----------
+// Pompka łopatkowa: podpór na prostych rękach, ruch tylko w łopatkach (pushup.js scapPose)
+const scap_pushup = animated({
+  id: 'scap_pushup', type: 'lift', camera: 'floor',
+  steps: ['Podpór, łopatki ściągnięte', 'Wypychanie podłogi – łopatki na boki', 'Plecy zaokrąglone w górnej części', 'Powrót – ściąganie łopatek'],
+  pose: scapPose,
+  cameraPosition: [2.4, 0.7, 1.0], cameraTarget: [0, 0.35, -0.3],
+});
+// Y-raise: klatka na ławce skośnej (jak wiosłowanie na skosie), proste ręce unoszone w przedłużeniu tułowia w literę Y
+const y_raise = animated({
+  id: 'y_raise', type: 'lift',
+  scenery: [{ box: [0, 1.04, 0.47], size: [0.34, 0.85, 0.08], rx: 52 * Math.PI / 180 }, { box: [0, 0.45, 0.62], size: [0.08, 0.9, 0.08], color: 'frame' }],
+  steps: ['Klatka na ławce, ręce w dół', 'Unoszenie rąk w literę Y', 'Ręce w linii tułowia', 'Opuszczanie'],
+  pose: keyframes({ ...FEET, rx: 50, trunk: 52, head: 35, thigh: -8, shin: 14, pron: 90, props: { dumbbells: true } },
+    { arm: 0, fore: 0, abd: 9 }, { arm: -122, fore: -122, abd: 34 }),
+  cameraPosition: [2.6, 1.5, 1.8], cameraTarget: [0, 1.1, 0.4],
+});
+// Pallof press: bokiem do wyciągu (linka z prawej, +x), uchwyt przy mostku wypychany prosto w przód – tułów nie daje się skręcić
+const CABLE_X = 0.95;
+const pallof = animated({
+  id: 'pallof', type: 'lift',
+  scenery: [{ box: [CABLE_X + 0.1, 1.1, 0.3], size: [0.16, 2.2, 0.16], color: 'frame' }],
+  steps: ['Uchwyt przy mostku, bokiem do wyciągu', 'Wypychanie rąk w przód', 'Ręce wyprostowane – opór skrętowi', 'Powrót do mostka'],
+  pose: keyframes({ ...FEET, thigh: -12, shin: 10, hipAbd: 9, grip: 1,
+    props: { bar: { len: 0.12, plates: false }, cable: { from: [[CABLE_X, 1.2, 0.3]] } } },
+  { hands: { w: 0.05, y: 1.2, z: 0.2, pole: [1, -1, -0.5] } }, { hands: { w: 0.05, y: 1.22, z: 0.6, pole: [1, -1, -0.5] } }),
+  cameraPosition: [-1.6, 1.5, 2.6], cameraTarget: [0.2, 1.0, 0.2],
+});
+// Drwal: linka z góry z prawej strony; dłonie prowadzą uchwyt po przekątnej do lewego biodra, ruch daje skręt tułowia i bioder
+const woodchop = animated({
+  id: 'woodchop', type: 'lift',
+  scenery: [{ box: [CABLE_X + 0.1, 1.1, 0.3], size: [0.16, 2.2, 0.16], color: 'frame' }],
+  steps: ['Uchwyt wysoko z boku, tułów skręcony', 'Ciągnięcie po skosie w dół', 'Uchwyt przy przeciwnym biodrze', 'Kontrolowany powrót'],
+  pose: keyframes({ ...FEET, hipAbd: 12, grip: 1,
+    props: { bar: { len: 0.16, plates: false }, cable: { from: [[CABLE_X, 1.95, 0.3]] } } },
+  { twist: 38, thigh: -8, shin: 6, hands: { w: 0.08, y: 1.62, z: 0.42, pole: [1, -0.5, -0.6] }, rx: 2 },
+  { twist: -34, thigh: -22, shin: 18, rx: 12, trunk: 14, hands: { w: 0.08, y: 0.9, z: 0.36, pole: [1, -0.5, -0.6] } },
+  { hands: { w: 0.08, y: 1.25, z: 0.55, pole: [1, -0.5, -0.6] }, twist: 4, thigh: -15, shin: 12, rx: 7 }),
+  cameraPosition: [-0.6, 1.5, 2.9], cameraTarget: [0.1, 1.05, 0.1],
+});
+// Deska kopenhaska: podpór bokiem na przedramieniu, górna noga (wewnętrzna strona kolana/kostki) na ławce, dolna pod ławką
+const copenhagen = animated({
+  id: 'copenhagen', type: 'hold', camera: 'floor', steps: ['Utrzymanie – wdech', 'Utrzymanie – wydech'],
+  scenery: [{ box: [0, 0.43, -1.15], size: [0.8, 0.06, 0.32] }, { box: [0.34, 0.2, -1.15], size: [0.06, 0.4, 0.06], color: 'frame' }, { box: [-0.34, 0.2, -1.15], size: [0.06, 0.4, 0.06], color: 'frame' }],   // ławka w poprzek: dolna noga przechodzi pod siedziskiem
+  pose: keyframes({ rx: 78, ry: 90, head: 78, abd: [0, 90], el: [0, -90], arm: [78, undefined], hipAbd: [0, 18],
+    anchor: { pt: 'elbowR', at: { y: 0.06, z: 0.3 } }, anchor2: { pt: 'ankleL', y: 0.53 } }, {}, {}),
+  cameraPosition: [2.6, 1.2, 0.4], cameraTarget: [0, 0.35, -0.4],
+});
+// Wspięcia jednonóż: stopa na podłodze, druga noga zgięta w tył, hantel w ręce po stronie ćwiczącej nogi
+const sl_calf = animated({
+  id: 'sl_calf', type: 'lift',
+  steps: ['Stopa płasko, druga noga w górze', 'Wspięcie na palce', 'Szczytowe napięcie', 'Opuszczanie pięty'],
+  pose: keyframes({ anchor: { pt: 'toeL', at: { y: 0, z: DIMS.footFront } }, thigh: [0, -12], shin: [0, 70], abd: 9, pron: 90, props: { dumbbells: 'L' } },
+    { foot: [0, 75] }, { foot: [38, 75] }),
+  cameraTarget: [0, 0.7, 0],
+});
+// Mostek biodrowy: łopatki na podłodze, stopy blisko pośladków; biodra w górę do linii kolano–bark
+function bridgePose(d, prm = {}) {
+  const T = -90 - (32 + 12 * (prm.arch ?? 0)) * d;      // nachylenie tułowia: −90 leżenie, mniej = biodra wyżej od barków
+  const sh = { z: -0.42, y: 0.11 };
+  const t = T / D;
+  const hip = { z: sh.z - 0.5 * Math.sin(t), y: Math.max(0.11, sh.y - 0.5 * Math.cos(t)) };
+  const ankle = { z: hip.z + 0.0 + 0.42, y: DIMS.ankleHeight };
+  const ank = { z: sh.z + 0.5 + 0.4, y: DIMS.ankleHeight };
+  const knee = twoBoneIK(hip, ank, DIMS.thigh, DIMS.shin, +1);
+  const g = (a, b) => downAngle(a, b) * D;
+  const arch = 18 * (prm.arch ?? 0) * d;
+  return makePose({ root: hip, rx: T + arch, trunk: T, head: -90, thigh: g(hip, knee), shin: g(knee, ank), foot: 0,
+    arm: -88, fore: -88, abd: 14, pron: 180, hipAbd: 8, legIn: 8 * (prm.valgus ?? 0) * d });
+}
+const glute_bridge = animated({
+  id: 'glute_bridge', type: 'lift', camera: 'floor',
+  steps: ['Leżenie, stopy blisko pośladków', 'Wypychanie bioder w górę', 'Ściśnięte pośladki', 'Opuszczanie bioder'],
+  pose: bridgePose,
+  cameraPosition: [2.4, 1.0, 1.4], cameraTarget: [0, 0.25, 0],
+});
+
 export const LIBRARY = [
   bench, db_bench, incline_db, dips, fly, cable_fly,
   pullup, lat_pulldown, lat_pulldown_wide, row, db_row, cable_row, incline_row, face_pull, shrug, back_ext,
@@ -519,4 +680,6 @@ export const LIBRARY = [
   front_squat, goblet_squat, deadlift, rdl, db_rdl, lunge, leg_press, leg_ext, leg_curl, adductor, abductor, calf_raise, seated_calf, tib_raise,
   hip_thrust, band_walk,
   plank, side_plank, crunch, leg_raise, farmer,
+  back_squat, bb_curl, chinup, skull_crusher, cg_bench, bulgarian, inverted_row,
+  scap_pushup, y_raise, pallof, woodchop, copenhagen, sl_calf, glute_bridge,
 ];

@@ -244,6 +244,9 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   marker('rackL', torso, [0.2, 0.455, 0.115]);
   marker('rackR', torso, [-0.2, 0.455, 0.115]);
   marker('backTop', torso, [0, 0.38, -0.12]);
+  // sztanga w przysiadzie klasycznym: na górnej części mięśni czworobocznych, za szyją
+  marker('backBarL', torso, [0.2, 0.43, -0.135]);
+  marker('backBarR', torso, [-0.2, 0.43, -0.135]);
   marker('headTop', neck, [0, 0.29, 0.01]);
 
   // Mięśnie – jeden materiał na mięsień (lewa i prawa strona świecą razem)
@@ -297,6 +300,8 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
     for (const S of ['L', 'R']) points['hand' + S].position.set(0, press ? -HAND_PRESS : -HAND_GRIP, press ? 0.002 : 0.01);
     // unoszenie barków (szrugsy)
     joints.shoulderL.position.y = joints.shoulderR.position.y = SHOULDER_Y + (pose.shrug ?? 0);
+    // wysunięcie / ściągnięcie łopatek (protrakcja +, retrakcja −): barki przesuwają się w przód / w tył tułowia
+    joints.shoulderL.position.z = joints.shoulderR.position.z = pose.protract ?? 0;
     // błędy techniki: łokcie na zewnątrz / kolana do środka
     for (const side of ['L', 'R']) {
       const sx = side === 'L' ? 1 : -1;
@@ -428,8 +433,9 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   }
 
   function resolvePose(pose) {
-    const needsAvoid = pose.props?.bar && pose.props.bar.on !== 'front' && !pose.ik;
-    if (!pose.anchor && !needsAvoid && !pose.ik) return pose;
+    const needsAvoid = pose.props?.bar && !pose.props.bar.on && !pose.ik;
+    const onBack = pose.props?.bar?.on === 'back';
+    if (!pose.anchor && !needsAvoid && !pose.ik && !onBack) return pose;
     const out = { ...pose, root: { ...pose.root }, joints: { ...pose.joints } };
     const finishIK = () => {
       if (!out.ik) return;
@@ -453,8 +459,21 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
       }
       solveArm('L', ik.L, out); solveArm('R', ik.R, out);
     };
+    // sztanga na plecach (props.bar.on = 'back', grip = rozstaw dłoni w): dłonie chwytają ją po obu stronach, łokcie w dół i w tył
+    const backBar = () => {
+      if (!onBack) return;
+      applyAngles(out);
+      const L = pointWorld('backBarL', new THREE.Vector3()), Rr = pointWorld('backBarR', new THREE.Vector3());
+      const mid = L.clone().add(Rr).multiplyScalar(0.5), u = L.clone().sub(Rr).normalize(), w = pose.props.bar.w ?? 0.6;
+      const back = pointWorld('backTop', new THREE.Vector3()).sub(pointWorld('chest', new THREE.Vector3())).normalize();
+      for (const [S, sx] of [['L', 1], ['R', -1]]) {
+        const pole = u.clone().multiplyScalar(sx * 0.5).add(new THREE.Vector3(0, -1, 0)).addScaledVector(back, 0.6);
+        solveArm(S, { target: mid.clone().addScaledVector(u, sx * w / 2).toArray(), pole: pole.toArray() }, out);
+      }
+    };
     if (!pose.anchor) {
       finishIK();
+      backBar();
       if (needsAvoid) avoidBar(out);
       fixWidth();
       return out;
@@ -480,6 +499,7 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
     }
     place();
     finishIK();
+    backBar();
     if (needsAvoid) { avoidBar(out); place(); }
     fixWidth();
     delete out.anchor; delete out.anchor2;
@@ -523,9 +543,10 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
     used = 0;
     const hL = pointWorld('handL', new THREE.Vector3()), hR = pointWorld('handR', new THREE.Vector3());
     const mid = new THREE.Vector3().addVectors(hL, hR).multiplyScalar(0.5);
-    if (props.bar?.on === 'front') {
-      // sztanga oparta na barkach – rekwizyt liczony od barków, nie od dłoni
-      pointWorld('rackL', hL); pointWorld('rackR', hR);
+    if (props.bar?.on === 'front' || props.bar?.on === 'back') {
+      // sztanga oparta na barkach (z przodu) albo na plecach – rekwizyt liczony od tułowia, nie od dłoni
+      const k = props.bar.on === 'front' ? 'rack' : 'backBar';
+      pointWorld(k + 'L', hL); pointWorld(k + 'R', hR);
       mid.addVectors(hL, hR).multiplyScalar(0.5);
     }
     if (props.bar) {

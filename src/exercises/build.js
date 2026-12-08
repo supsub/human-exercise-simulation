@@ -45,10 +45,13 @@ export function makePose(s) {
   // błędy techniki: kolana do środka / łokcie na zewnątrz (skręt całego łańcucha, patrz body.js)
   if (s.legIn !== undefined) j.legInL = j.legInR = s.legIn * R;
   if (s.armOut !== undefined) j.armOutL = j.armOutR = s.armOut * R;
+  // twist – skręt tułowia względem miednicy (stopnie, + = klatka w stronę +x), np. drwal na wyciągu
+  if (s.twist) j.lumbar = [j.lumbar, s.twist * R, 0];
   const pose = {
     root: { x: s.root?.x ?? 0, y: s.root?.y ?? DIMS.hipHeight, z: s.root?.z ?? 0, rx: rx * R, ry: (s.ry ?? 0) * R, rz: (s.rz ?? 0) * R },
     joints: j,
     shrug: s.shrug ?? 0,
+    protract: s.protract ?? 0,   // wysunięcie barków (łopatek) w przód tułowia, m – np. pompki łopatkowe
     grip: s.grip,
     pron: s.pron,
     props: s.props ?? {},

@@ -45,6 +45,7 @@ const V = {
     p.joints.shoulderL = [0, 0, 9 * R]; p.joints.shoulderR = [0, 0, -9 * R]; p.pron = 90; p.props.dumbbells = true; return p; }),
   dips: withLoad(EXERCISE_BY_ID.dips, (p) => { p.props.beltPlate = true; return p; }),   // pas z talerzem
   pullup: withLoad(EXERCISE_BY_ID.pullup, (p) => { p.props.beltPlate = true; return p; }),
+  chinup: withLoad(EXERCISE_BY_ID.chinup, (p) => { p.props.beltPlate = true; return p; }),
   crunch: withLoad(EXERCISE_BY_ID.crunch, hugPlate),                                    // talerz przy klatce
   back_ext: withLoad(EXERCISE_BY_ID.back_ext, hugPlate),
 };

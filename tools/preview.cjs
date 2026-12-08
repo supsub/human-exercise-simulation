@@ -67,7 +67,47 @@ const say = (p, ...a) => p.evaluate((a) => window.__demo.caption(...a), a);
 const card = async (p, o) => { await p.evaluate((o) => window.__demo.card(o), o); await hold(p, o.ms ?? 3500); };
 const DEMO_CHAPTERS = 7;
 
+// 0.37.0 – 14 nowych ćwiczeń: plan z dwoma treningami (klasyki, prehab i core), każde ćwiczenie po kolei na modelu
+const NEW_037 = [
+  ['back_squat', 'Przysiad ze sztangą na plecach', 'Sztanga na czworobocznych, dłonie trzymają ją przez cały ruch'],
+  ['bb_curl', 'Uginanie ramion ze sztangą', 'Podchwyt, łokcie przy bokach'],
+  ['chinup', 'Podciąganie podchwytem', 'Także w wersji z obciążeniem na pasie'],
+  ['skull_crusher', 'Wyciskanie francuskie leżąc', 'Ruch tylko w łokciach – sztanga do czoła'],
+  ['cg_bench', 'Wyciskanie wąskim chwytem', 'Dłonie pod barkami, łokcie przy tułowiu'],
+  ['bulgarian', 'Przysiad bułgarski', 'Tylna stopa na ławce, biodra pionowo w dół'],
+  ['inverted_row', 'Wiosłowanie odwrotne', 'Ciało proste jak deska, klatka do drążka'],
+  ['scap_pushup', 'Pompki łopatkowe', 'Ręce proste – pracują tylko łopatki'],
+  ['y_raise', 'Unoszenie „Y” na ławce skośnej', 'Dolna część czworobocznego, zdrowe barki'],
+  ['pallof', 'Pallof press', 'Antyrotacja – tułów nie daje się skręcić wyciągowi'],
+  ['woodchop', 'Drwal na wyciągu', 'Skręt tułowia i bioder po skosie'],
+  ['copenhagen', 'Deska kopenhaska', 'Przywodziciele i skośne – ćwiczenie na czas'],
+  ['sl_calf', 'Wspięcia jednonóż z hantlem', 'Hantel w ręce po stronie ćwiczącej nogi'],
+  ['glute_bridge', 'Mostek biodrowy', 'Pośladki bez sprzętu'],
+];
+const MISTAKE_037 = new Set(['back_squat', 'bulgarian', 'pallof']);   // przy tych pokazujemy też typowy błąd
+function data037() {
+  const W = { wn1: ['Klasyki', NEW_037.slice(0, 7)], wn2: ['Prehab i core', NEW_037.slice(7)] };
+  const its = (wid) => W[wid][1].map(([exId]) => ({ exId, sets: 3, reps: exId === 'copenhagen' ? 20 : 10 }));
+  const wd = (new Date().getDay() + 6) % 7;
+  return { plans: [{ id: 'g1', name: 'Nowe ćwiczenia', sessions: 2, variants: ['wn1', 'wn2'], days: [wd, (wd + 3) % 7].map((d) => ALL[d]) }],
+    currentId: 'g1', active: [{ planId: 'g1', from: iso(new Date()) }],
+    workouts: Object.entries(W).map(([id, [name]]) => ({ id, name, items: its(id) })), sessions: [] };
+}
+
 const SCENES = {
+  'new-exercises': {
+    screen: 'desktop', frames: true, data: data037(), poster: 9,
+    async run(p) {
+      await card(p, { kicker: 'Nowość · wersja 0.37', title: '14 nowych ćwiczeń', sub: 'Klasyki ze sztangą oraz prehab i core – każde z animacją 3D i typowymi błędami', ms: 4200 });
+      for (const [k, [id, name, sub]] of NEW_037.entries()) {
+        if (k === 7) await card(p, { kicker: 'Część 2', title: 'Prehab i core', sub: 'Łopatki, barki, antyrotacja, przywodziciele', ms: 3000 });
+        await say(p, k + 1, NEW_037.length, name, sub);
+        await tap(p, `#plan-days [data-ex="${id}"] .item-row`, 4300);
+        if (MISTAKE_037.has(id)) { await tap(p, '.mistake-btn.bad', 3400); await tap(p, '.mistake-btn.good', 900); }
+      }
+      await card(p, { kicker: 'Human Exercise Simulation', title: 'Katalog: 63 ćwiczenia', sub: 'supsub.github.io/human-exercise-simulation', ms: 3800 });
+    },
+  },
   // prezentacja aplikacji na spotkanie (16:9)
   demo: {
     screen: 'desktop', frames: true, data: demoData(), poster: 24,

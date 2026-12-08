@@ -25,6 +25,8 @@ export const CATALOG = [
     muscles: { pec_stern: 1, pec_clav: 0.75, delt_ant: 0.5, biceps: 0.25 } },
   { id: 'cable_fly', name: 'Rozpiętki na wyciągu', category: 'Klatka', equipment: 'wyciąg',
     muscles: { pec_stern: 1, pec_clav: 0.75, delt_ant: 0.5, serratus: 0.25, biceps: 0.25 } },
+  { id: 'scap_pushup', name: 'Pompki łopatkowe (scapula push-up)', category: 'Klatka', equipment: 'masa ciała',
+    muscles: { serratus: 1, pec_stern: 0.25, delt_ant: 0.25, rectus_abdominis: 0.25, trap_mid: 0.25 }, tags: 'zębaty łopatki serratus protrakcja' },
 
   // --- Plecy ---
   { id: 'pullup', name: 'Podciąganie na drążku', category: 'Plecy', equipment: 'drążek',
@@ -47,6 +49,10 @@ export const CATALOG = [
     muscles: { trap_upper: 1, forearm_flex: 0.25 } },
   { id: 'back_ext', name: 'Wyprosty tułowia na ławce rzymskiej', category: 'Plecy', equipment: 'ławka',
     muscles: { erector_spinae: 1, glute_max: 0.75, biceps_femoris: 0.5, semitendinosus: 0.5 } },
+  { id: 'chinup', name: 'Podciąganie podchwytem (chin-up)', category: 'Plecy', equipment: 'drążek',
+    muscles: { latissimus: 1, biceps: 1, brachialis: 0.75, forearm_flex: 0.5, trap_low: 0.5, trap_mid: 0.25, brachioradialis: 0.25, pec_stern: 0.25, rectus_abdominis: 0.25 } },
+  { id: 'inverted_row', name: 'Wiosłowanie odwrotne (australijskie)', category: 'Plecy', equipment: 'drążek',
+    muscles: { trap_mid: 1, latissimus: 0.75, delt_post: 0.75, trap_low: 0.5, biceps: 0.5, brachialis: 0.5, rectus_abdominis: 0.25, glute_max: 0.25, erector_spinae: 0.25 } },
 
   // --- Barki ---
   { id: 'ohp', name: 'Wyciskanie sztangi nad głowę', category: 'Barki', equipment: 'sztanga',
@@ -57,14 +63,22 @@ export const CATALOG = [
     muscles: { delt_lat: 1, trap_upper: 0.5, delt_ant: 0.25 } },
   { id: 'reverse_fly', name: 'Odwrotne rozpiętki w opadzie', category: 'Barki', equipment: 'hantle',
     muscles: { delt_post: 1, trap_mid: 0.75, trap_low: 0.25 } },
+  { id: 'y_raise', name: 'Unoszenie „Y” na ławce skośnej', category: 'Barki', equipment: 'hantle',
+    muscles: { trap_low: 1, trap_mid: 0.75, delt_post: 0.5, delt_lat: 0.5, serratus: 0.25 }, tags: 'dolny czworoboczny łopatki y-raise' },
 
   // --- Ramiona ---
   { id: 'curl', name: 'Uginanie przedramion z hantlami', category: 'Ramiona', equipment: 'hantle', animated: 'curl',
     muscles: { biceps: 1, brachialis: 0.75, brachioradialis: 0.5, forearm_flex: 0.5, delt_ant: 0.1 } },
   { id: 'hammer', name: 'Uginanie młotkowe', category: 'Ramiona', equipment: 'hantle',
     muscles: { brachioradialis: 1, brachialis: 1, biceps: 0.5, forearm_ext: 0.25 } },
+  { id: 'bb_curl', name: 'Uginanie ramion ze sztangą', category: 'Ramiona', equipment: 'sztanga',
+    muscles: { biceps: 1, brachialis: 0.75, brachioradialis: 0.5, forearm_flex: 0.5, delt_ant: 0.1 } },
   { id: 'triceps_oh', name: 'Prostowanie ramion nad głową', category: 'Ramiona', equipment: 'hantle',
     muscles: { triceps_long: 1, triceps_lat: 0.5 } },
+  { id: 'skull_crusher', name: 'Wyciskanie francuskie leżąc (skull crusher)', category: 'Ramiona', equipment: 'sztanga',
+    muscles: { triceps_long: 1, triceps_lat: 0.75, forearm_flex: 0.25 } },
+  { id: 'cg_bench', name: 'Wyciskanie sztangi wąskim chwytem', category: 'Ramiona', equipment: 'sztanga',
+    muscles: { triceps_lat: 1, triceps_long: 0.75, pec_stern: 0.75, delt_ant: 0.75, pec_clav: 0.5 } },
   { id: 'pushdown', name: 'Prostowanie ramion na wyciągu', category: 'Ramiona', equipment: 'wyciąg',
     muscles: { triceps_lat: 1, triceps_long: 0.5, forearm_ext: 0.25 } },
   { id: 'wrist_curl', name: 'Uginanie nadgarstków', category: 'Ramiona', equipment: 'hantle',
@@ -75,6 +89,8 @@ export const CATALOG = [
   // --- Nogi ---
   { id: 'squat', name: 'Przysiad', category: 'Nogi', equipment: 'masa ciała', animated: 'squat',
     muscles: { vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, rectus_femoris: 0.75, glute_max: 0.75, adductors: 0.5, erector_spinae: 0.25, soleus: 0.25, biceps_femoris: 0.25, semitendinosus: 0.25 } },
+  { id: 'back_squat', name: 'Przysiad ze sztangą na plecach', category: 'Nogi', equipment: 'sztanga',
+    muscles: { vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, glute_max: 1, adductors: 0.75, rectus_femoris: 0.5, erector_spinae: 0.5, biceps_femoris: 0.25, semitendinosus: 0.25, soleus: 0.25, rectus_abdominis: 0.25, obliques: 0.25 } },
   { id: 'front_squat', name: 'Przysiad frontowy', category: 'Nogi', equipment: 'sztanga',
     muscles: { vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, rectus_femoris: 0.5, glute_max: 0.5, adductors: 0.5, erector_spinae: 0.5, rectus_abdominis: 0.5, obliques: 0.25, trap_upper: 0.25 } },
   { id: 'goblet_squat', name: 'Goblet squat (przysiad z hantlem)', category: 'Nogi', equipment: 'hantle',
@@ -89,6 +105,8 @@ export const CATALOG = [
     muscles: { biceps_femoris: 1, semitendinosus: 1, glute_max: 0.75, erector_spinae: 0.75, adductors: 0.5, forearm_flex: 0.5, trap_upper: 0.25 } },
   { id: 'lunge', name: 'Wykroki', category: 'Nogi', equipment: 'hantle',
     muscles: { vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, glute_max: 1, rectus_femoris: 0.5, glute_med: 0.5, adductors: 0.5, biceps_femoris: 0.25, semitendinosus: 0.25 } },
+  { id: 'bulgarian', name: 'Przysiad bułgarski', category: 'Nogi', equipment: 'hantle',
+    muscles: { vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1, glute_max: 1, glute_med: 0.5, adductors: 0.5, rectus_femoris: 0.5, biceps_femoris: 0.25, semitendinosus: 0.25, obliques: 0.25 } },
   { id: 'leg_ext', name: 'Prostowanie nóg na maszynie', category: 'Nogi', equipment: 'maszyna',
     muscles: { rectus_femoris: 1, vastus_lateralis: 1, vastus_medialis: 1, vastus_intermedius: 1 } },
   { id: 'leg_curl', name: 'Uginanie nóg na maszynie leżąc', category: 'Nogi', equipment: 'maszyna',
@@ -97,8 +115,12 @@ export const CATALOG = [
     muscles: { adductors: 1 }, tags: 'przywodziciele biodro biodra hip adduction' },
   { id: 'abductor', name: 'Odwodzenie nóg na maszynie', category: 'Pośladki', equipment: 'maszyna',
     muscles: { glute_med: 1, glute_max: 0.5 }, tags: 'odwodziciele abduktory biodro biodra hip abduction' },
+  { id: 'copenhagen', name: 'Deska kopenhaska', category: 'Nogi', equipment: 'ławka', measure: 'time', amount: 20,
+    muscles: { adductors: 1, obliques: 0.75, glute_med: 0.5, rectus_abdominis: 0.25 }, tags: 'przywodziciele pachwina copenhagen plank' },
   { id: 'calf_raise', name: 'Wspięcia na palce stojąc', category: 'Nogi', equipment: 'masa ciała',
     muscles: { gastroc_med: 1, gastroc_lat: 1, soleus: 0.75 } },
+  { id: 'sl_calf', name: 'Wspięcia na palce jednonóż z hantlem', category: 'Nogi', equipment: 'hantle',
+    muscles: { gastroc_med: 1, gastroc_lat: 1, soleus: 0.75, glute_med: 0.25 }, tags: 'łydki łydka' },
   { id: 'seated_calf', name: 'Wspięcia na palce siedząc', category: 'Nogi', equipment: 'maszyna',
     muscles: { soleus: 1, gastroc_med: 0.25, gastroc_lat: 0.25 } },
   { id: 'tib_raise', name: 'Unoszenie palców stóp (tibialis raise)', category: 'Nogi', equipment: 'masa ciała',
@@ -109,6 +131,8 @@ export const CATALOG = [
     muscles: { glute_max: 1, glute_med: 0.5, biceps_femoris: 0.5, semitendinosus: 0.5, adductors: 0.25 } },
   { id: 'band_walk', name: 'Chodzenie bokiem z gumą', category: 'Pośladki', equipment: 'guma', repsLabel: 'kroków', amount: 12,
     muscles: { glute_med: 1, glute_max: 0.25 }, tags: 'odwodziciele abduktory biodro biodra hip abduction' },
+  { id: 'glute_bridge', name: 'Mostek biodrowy (glute bridge)', category: 'Pośladki', equipment: 'masa ciała', amount: 15,
+    muscles: { glute_max: 1, biceps_femoris: 0.5, semitendinosus: 0.5, glute_med: 0.25, erector_spinae: 0.25 } },
 
   // --- Core ---
   { id: 'plank', name: 'Deska (plank)', category: 'Core', equipment: 'masa ciała', measure: 'time', amount: 30,
@@ -119,6 +143,10 @@ export const CATALOG = [
     muscles: { rectus_abdominis: 1, obliques: 0.5 } },
   { id: 'leg_raise', name: 'Unoszenie nóg w zwisie', category: 'Core', equipment: 'drążek',
     muscles: { iliopsoas: 1, rectus_abdominis: 1, obliques: 0.5, rectus_femoris: 0.5, forearm_flex: 0.5, latissimus: 0.25 } },
+  { id: 'pallof', name: 'Pallof press (antyrotacja na wyciągu)', category: 'Core', equipment: 'wyciąg',
+    muscles: { obliques: 1, rectus_abdominis: 0.75, glute_med: 0.25, delt_ant: 0.25, serratus: 0.25 }, tags: 'skośne antyrotacja' },
+  { id: 'woodchop', name: 'Drwal na wyciągu (cable woodchop)', category: 'Core', equipment: 'wyciąg',
+    muscles: { obliques: 1, rectus_abdominis: 0.5, delt_ant: 0.25, glute_max: 0.25, latissimus: 0.25 }, tags: 'skośne rotacja' },
   { id: 'farmer', name: 'Spacer farmera', category: 'Core', equipment: 'hantle', measure: 'time', amount: 40,
     muscles: { forearm_flex: 1, trap_upper: 0.75, forearm_ext: 0.5, obliques: 0.5, rectus_abdominis: 0.25, glute_med: 0.25 } },
 ];
@@ -176,6 +204,20 @@ const INFO = {
   crunch: ['Leżąc z ugiętymi nogami unosisz łopatki nad podłogę, spinając brzuch.', 'Nie ciągnij głowy rękami.'],
   leg_raise: ['Wisząc na drążku unosisz nogi przed siebie.', 'Bez bujania – trudniejsza wersja to proste nogi.'],
   farmer: ['Idziesz z ciężkimi hantlami w dłoniach, trzymając prostą sylwetkę.', 'Barki w dół, tułów nie przechyla się na boki.'],
+  back_squat: ['Ze sztangą opartą na górnej części pleców schodzisz w przysiad, cofając biodra, i wstajesz.', 'Plecy proste, kolana nad palcami, pięty cały czas na podłodze.'],
+  bb_curl: ['Stojąc uginasz ręce w łokciach, unosząc sztangę trzymaną podchwytem do klatki.', 'Łokcie przy bokach, tułów nieruchomy – bez bujania.'],
+  chinup: ['Wisząc na drążku chwyconym podchwytem na szerokość barków podciągasz się, aż broda minie drążek.', 'Zacznij od ściągnięcia łopatek, schodź do pełnego wyprostu rąk.'],
+  inverted_row: ['Leżąc pod nisko zawieszonym drążkiem przyciągasz klatkę do drążka, ciało proste jak deska.', 'Pięty na podłodze, biodra nie opadają; im bardziej poziomo, tym trudniej.'],
+  skull_crusher: ['Leżąc na ławce opuszczasz sztangę zginając łokcie w stronę czoła, potem prostujesz ręce.', 'Ramiona nieruchome i skierowane lekko za głowę, ruch tylko w łokciach.'],
+  cg_bench: ['Leżąc na ławce wyciskasz sztangę trzymaną na szerokość barków, łokcie blisko tułowia.', 'Nie za wąsko – dłonie mniej więcej pod barkami, inaczej cierpią nadgarstki.'],
+  bulgarian: ['Tylna stopa na ławce, przednia przed tobą – opuszczasz biodra pionowo w dół i wstajesz.', 'Ciężar na przedniej nodze, kolano nad stopą, tułów lekko pochylony.'],
+  scap_pushup: ['W podporze na prostych rękach opuszczasz klatkę między łopatki, a potem wypychasz plecy w górę.', 'Łokcie cały czas proste – ruch tylko w łopatkach.'],
+  y_raise: ['Leżąc klatką na ławce skośnej unosisz proste ręce w górę i na boki, tworząc literę „Y”.', 'Lekkie hantle, kciuki do góry, łopatki ściągnięte w dół.'],
+  pallof: ['Stojąc bokiem do wyciągu wypychasz uchwyt przed klatkę i nie pozwalasz, żeby lina obróciła tułów.', 'Biodra i barki cały czas przodem – opierasz się rotacji.'],
+  woodchop: ['Stojąc bokiem do wyciągu ciągniesz uchwyt ukośnie z góry w dół przez tułów, obracając się w biodrach i tułowiu.', 'Ręce prawie proste, obrót zaczyna się od bioder i tułowia, nie z ramion.'],
+  copenhagen: ['Leżąc bokiem opierasz górną nogę na ławce i unosisz biodra, trzymając ciało w linii.', 'Zacznij od podparcia kolana na ławce (łatwiej), potem stopy.'],
+  sl_calf: ['Stojąc na jednej nodze na krawędzi stopnia z hantlem w ręce unosisz piętę jak najwyżej i opuszczasz ją poniżej stopnia.', 'Pełny zakres, przytrzymaj się wolną ręką ściany dla równowagi.'],
+  glute_bridge: ['Leżąc na plecach z ugiętymi nogami unosisz biodra, aż ciało od kolan do barków będzie w linii.', 'Na górze ściśnij pośladki, nie wyginaj pleców w łuk.'],
 };
 for (const ex of CATALOG) [ex.how, ex.tip] = INFO[ex.id] ?? ['', ''];
 // wersja językowa: nazwy i opisy (kategoria i sprzęt zostają po polsku – służą też jako klucze; tłumaczymy je przy wyświetlaniu)
@@ -192,12 +234,13 @@ export const fmtAmount = (ex, n) => (isTime(ex) ? `${n} s` : ex?.repsLabel ? `${
 export const fmtSets = (ex, it) => `${it.sets} × ${fmtAmount(ex, it.reps)}`;
 // obciążenie (do zapisu treningu): 'kg' – ciężar zewnętrzny, 'body' – masa ciała (opcjonalnie dociążenie), 'none' – bez ciężaru
 // bez przełącznika „+ Obciążenie” – tych ćwiczeń praktycznie się nie dociąża (guma, deska bokiem, unoszenie nóg w zwisie,
-// unoszenie palców stóp – to wymaga specjalnego przyrządu)
-const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise']);
+// unoszenie palców stóp – to wymaga specjalnego przyrządu; pompki łopatkowe, wiosłowanie odwrotne, deska kopenhaska,
+// mostek biodrowy – ćwiczenia techniczne / z masą ciała, przy dociążeniu jest osobne ćwiczenie, np. hip thrust)
+const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise', 'scap_pushup', 'inverted_row', 'copenhagen', 'glute_bridge']);
 export const loadOf = (ex) => ex?.load ?? (NO_LOAD.has(ex?.id) ? 'none' : ['masa ciała', 'guma', 'drążek', 'poręcze', 'ławka'].includes(ex?.equipment) ? 'body' : 'kg');
 // czego dotyczy wpisany ciężar: 'each' – każdy z dwóch hantli (wpisujemy wagę jednego), 'one' – jeden hantel,
 // 'side' – każda strona wyciągu, 'total' – łącznie (sztanga z talerzami, stos maszyny, dociążenie)
-const ONE_DB = new Set(['goblet_squat', 'db_row', 'triceps_oh']);
+const ONE_DB = new Set(['goblet_squat', 'db_row', 'triceps_oh', 'sl_calf']);
 const KG_BASIS = { calf_raise: 'each', squat: 'one', cable_fly: 'side' };   // dociążenie hantlami / dwa stosy wyciągu
 export const kgBasis = (ex) => (!ex || loadOf(ex) === 'none' ? null
   : KG_BASIS[ex.id] ?? (ex.equipment === 'hantle' ? (ONE_DB.has(ex.id) ? 'one' : 'each') : 'total'));

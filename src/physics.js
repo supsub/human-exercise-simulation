@@ -147,14 +147,14 @@ export function checkPose(body, pose, tol = 0.012) {
 
   // 1. drążek / sztanga: punkty co 2 cm wzdłuż pręta
   if (props.bar) {
-    const front = props.bar.on === 'front';
-    const L = pt(front ? 'rackL' : 'handL'), Rr = pt(front ? 'rackR' : 'handR');
+    const front = props.bar.on === 'front', onBack = props.bar.on === 'back';
+    const L = pt(front ? 'rackL' : onBack ? 'backBarL' : 'handL'), Rr = pt(front ? 'rackR' : onBack ? 'backBarR' : 'handR');
     const mid = L.clone().add(Rr).multiplyScalar(0.5), u = L.clone().sub(Rr).normalize();
     const len = props.bar.len === 'fit' ? L.distanceTo(Rr) : props.bar.len ?? 1.6;
     const pts = [];
     for (let s = -len / 2; s <= len / 2; s += 0.02) pts.push(mid.clone().addScaledVector(u, s));
     // sztanga z przodu na barkach leży na mięśniach barków – dopuszczamy kontakt z ramionami
-    const w = deepest(body, pts, (p) => holding(p) || (front && /^upperArm/.test(p)), 0.014 + 0.01);   // + zapas na mięśnie
+    const w = deepest(body, pts, (p) => holding(p) || ((front || onBack) && /^upperArm/.test(p)), 0.014 + 0.01);   // + zapas na mięśnie
     if (w && w.depth > tol) issues.push({ what: `drążek wchodzi w ${partName(w.part)}`, ...w });
     const pr = typeof props.bar.plates === 'number' ? props.bar.plates : 0.2;
     if (props.bar.plates !== false && mid.y < pr - 0.01) issues.push({ what: 'talerze sztangi w podłodze', part: 'floor', depth: pr - mid.y });
@@ -230,7 +230,7 @@ export function checkRanges(pose) {
     if (knee > 160) bad(`kolano ${S} zgięte ponad zakres`, 'shin' + S, knee - 160);
     if (knee < -5) bad(`kolano ${S} w przeproście`, 'shin' + S, -knee - 5);
   }
-  const lum = (j.lumbar ?? 0) * DEGR;
+  const lum = (Array.isArray(j.lumbar) ? j.lumbar[0] : j.lumbar ?? 0) * DEGR;
   if (lum > 60) bad(`kręgosłup lędźwiowy zgięty ponad zakres`, 'belly', lum - 60);
   if (lum < -40) bad(`kręgosłup lędźwiowy odgięty ponad zakres`, 'belly', -lum - 40);
   return issues;
