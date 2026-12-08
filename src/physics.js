@@ -5,7 +5,8 @@ import * as THREE from 'three';
 //  2. dłonie nie wchodzą w tułów, głowę, miednicę ani uda,
 //  3. nic nie przechodzi przez podłogę (stopy, kolana, dłonie, talerze sztangi),
 //  5. ciało nie wchodzi w sprzęt, 6. stawy w anatomicznym zakresie, 7. plecy na oparciu (rest),
-//  8. podparcie – ciało i stopy nie lewitują nad podłogą / sprzętem (supportGaps).
+//  8. podparcie – ciało i stopy nie lewitują nad podłogą / sprzętem (supportGaps),
+//  9. sprzęt trzymany w rękach jest w dłoniach (hantel oburącz, sztanga na plecach).
 // Ciało = bryły kolizyjne skóry z body.js (elipsoidy i kapsuły). Zwraca listę naruszeń { what, part, depth }.
 
 const _inv = new THREE.Matrix4(), _p = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
@@ -162,14 +163,43 @@ export function checkPose(body, pose, tol = 0.012) {
   }
   // hantel oburącz (goblet): górny talerz między dłońmi, rączka i dolny talerz pod nim – jak w body.js
   if (props.goblet && body.gobletShape?.base) {
-    const { base, r } = body.gobletShape;
+    const { base, r } = body.gobletShape, axis = body.gobletShape.axis ?? new THREE.Vector3(0, -1, 0);
+    const u = new THREE.Vector3().crossVectors(axis, Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), v = new THREE.Vector3().crossVectors(axis, u);
     const pts = [];
     for (const [dy, rr] of [[0.065, r], [0.0, r], [-0.08, 0.016], [-0.15, r], [-0.215, r]]) {
-      pts.push(base.clone().add(_a.set(0, dy, 0)));
-      for (let k = 0; k < 8; k++) pts.push(base.clone().add(_a.set(Math.cos(k * Math.PI / 4) * (rr - 0.01), dy, Math.sin(k * Math.PI / 4) * (rr - 0.01))));
+      const c = base.clone().addScaledVector(axis, -dy);
+      pts.push(c.clone());
+      for (let k = 0; k < 8; k++) pts.push(c.clone().addScaledVector(u, Math.cos(k * Math.PI / 4) * (rr - 0.01)).addScaledVector(v, Math.sin(k * Math.PI / 4) * (rr - 0.01)));
     }
     const w = deepest(body, pts, (p) => holding(p) || /^upperArm/.test(p), 0.01);
     if (w && w.depth > tol + 0.01) issues.push({ what: `hantel wchodzi w ${partName(w.part)}`, ...w });
+    // hantel w dłoniach: wnętrze każdej dłoni przy spodzie górnego talerza (≤ 2 cm wzdłuż osi, w obrysie talerza)
+    for (const S of ['L', 'R']) {
+      const palm = body.joints['wrist' + S].localToWorld(new THREE.Vector3(0, -0.04, 0.004)), d = palm.sub(base);
+      const along = Math.abs(d.dot(axis)), across = d.addScaledVector(axis, -d.dot(axis)).length();
+      const off = Math.max(along - 0.02, across - r - 0.02);
+      if (off > 0) issues.push({ what: `hantel nie leży w dłoni ${S} (odstaje od niej)`, part: 'hand' + S, depth: off });
+    }
+  }
+  // sztanga na plecach / z przodu na barkach: dłonie trzymają gryf (≤ 4 cm od jego osi)
+  if (props.bar && (props.bar.on === 'back' || props.bar.on === 'front')) {
+    const A = pt(props.bar.on === 'back' ? 'backBarL' : 'rackL'), B = pt(props.bar.on === 'back' ? 'backBarR' : 'rackR'), ab = B.clone().sub(A);
+    for (const S of ['L', 'R']) {
+      const h = pt('hand' + S), t = h.clone().sub(A).dot(ab) / ab.lengthSq();
+      const d = A.clone().addScaledVector(ab, t).distanceTo(h);
+      if (props.bar.on === 'back' && d > 0.04) issues.push({ what: `dłoń ${S} nie trzyma sztangi`, part: 'hand' + S, depth: d - 0.04 });
+    }
+  }
+  // linka wyciągu: od bloczka do uchwytu nie przechodzi przez ciało (poza dłońmi i przedramionami, które trzymają uchwyt)
+  if (props.cable?.from) {
+    const hL = pt('handL'), hR = pt('handR'), mid = hL.clone().add(hR).multiplyScalar(0.5);
+    for (const [i, a] of props.cable.from.entries()) {
+      const A = new THREE.Vector3(...a), B = props.cable.from.length === 2 ? (i === 0 ? hL : hR) : mid;
+      const len = A.distanceTo(B), pts = [];
+      for (let s = 0; s < len - 0.08; s += 0.02) pts.push(A.clone().lerp(B, s / len));
+      const w = deepest(body, pts, (p) => holding(p), 0.005);
+      if (w && w.depth > tol) issues.push({ what: `linka wyciągu przechodzi przez ${partName(w.part)}`, ...w });
+    }
   }
   // płyta suwnicy: pięta, śródstopie i palce obu stóp na powierzchni płyty (±1 cm), nic nie wchodzi w płytę
   if (props.plate && body.plateShape?.c) {
@@ -294,7 +324,8 @@ export function checkRest(body, scenery = []) {
       if (c.kind === 'ell') { const s = c.mesh.scale; best = Math.min(best, boxDist(d, c.mesh.localToWorld(new THREE.Vector3())) - Math.min(s.x, s.y, s.z)); }
       else for (let y = -c.half; y <= c.half + 1e-6; y += c.half / 4) best = Math.min(best, boxDist(d, c.mesh.localToWorld(new THREE.Vector3(0, y, 0))) - c.r);
     }
-    if (best > 0.03) issues.push({ what: `${partName(part)} odrywa się od oparcia`, part, depth: best });
+    // restTol: większy zapas, gdy na oparciu leżą mięśnie pleców / klatki (wystają 3–4 cm ponad bryłę kolizyjną)
+    if (best > (d.restTol ?? 0.03)) issues.push({ what: `${partName(part)} odrywa się od oparcia`, part, depth: best });
   }
   return issues;
 }

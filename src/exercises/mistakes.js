@@ -253,10 +253,12 @@ export const MISTAKES = {
       fix: 'Nadgarstki proste, w linii z przedramieniem.', shift: { forearm_ext: 0.3 }, stress: [{ joint: 'wrist', label: 'Nadgarstek' }] },
   ],
   triceps_oh: [
-    { id: 'flare', name: 'Łokcie na boki', both: { armOut: 28 },
+    { id: 'flare', name: 'Łokcie na boki', A: { hands: { w: 0.1, y: 2.07, z: -0.02, pole: [1, 0.3, 0.3] } }, B: { hands: { w: 0.1, y: 1.48, z: -0.17, pole: [1, 0.6, 0.1] } },
+      M: { hands: { w: 0.1, y: 1.78, z: -0.33, pole: [1, 0.5, 0.2] } },
       what: 'Łokcie rozchodzą się szeroko na boki.', why: 'Triceps pracuje słabiej, a łokcie i barki dostają niekorzystne obciążenie.',
       fix: 'Łokcie skierowane w przód, blisko głowy.', shift: { triceps_long: -0.2, delt_lat: 0.25 }, stress: [{ joint: 'elbow', label: 'Łokieć' }] },
-    { id: 'arch', name: 'Wyginanie pleców', both: { rx: -8, trunk: -20 },
+    { id: 'arch', name: 'Wyginanie pleców', both: { rx: -4, trunk: -12 },   // dłonie odchylają się razem z tułowiem (obrót ok. 10° wokół lędźwi)
+      A: { hands: { w: 0.1, y: 2.04, z: -0.22, pole: [0.3, 0.4, 1] } }, B: { hands: { w: 0.1, y: 1.43, z: -0.3, pole: [0.2, 1, 0.5] } }, M: { hands: { w: 0.1, y: 1.74, z: -0.56, pole: [0.2, 1, 0.5] } },
       what: 'Dolny odcinek pleców wygina się w łuk, żeby sięgnąć wyżej.', why: 'Lędźwia są ściskane w przeproście.',
       fix: 'Napnij brzuch i pośladki, możesz usiąść z oparciem.', shift: { erector_spinae: 0.3 }, stress: [{ joint: 'lumbar', label: 'Odcinek lędźwiowy – przeprost' }] },
   ],
@@ -264,7 +266,7 @@ export const MISTAKES = {
     { id: 'elbows', name: 'Łokcie odjeżdżają od tułowia', A: { arm: -45 }, B: { arm: 8 },
       what: 'Łokcie przesuwają się w przód i w tył zamiast stać w miejscu.', why: 'Do ruchu włączają się barki i plecy, a triceps pracuje słabiej.',
       fix: 'Łokcie przyklejone do boków – ruch tylko w łokciach.', shift: { triceps_lat: -0.25, latissimus: 0.35, delt_ant: 0.2 }, stress: [{ joint: 'shoulder', label: 'Bark' }] },
-    { id: 'lean', name: 'Pochylanie się nad uchwytem', both: { rx: 15, trunk: 32, head: 22 },
+    { id: 'lean', name: 'Pochylanie się nad uchwytem', both: { rx: 15, trunk: 32, anchor: { pt: 'ankleL', at: { y: 0.08, z: -0.42 } }, head: 10 },   // stopy dalej od wyciągu – głowa nie wchodzi pod linkę
       what: 'Tułów mocno pochyla się nad uchwytem.', why: 'Ciężar ciała pomaga w ruchu, a triceps dostaje słabszy bodziec.',
       fix: 'Stań prosto, z lekkim pochyleniem.', shift: { triceps_lat: -0.2, pec_stern: 0.25 }, stress: [] },
   ],

@@ -16,7 +16,7 @@ const hipReach = (dz, ankleY) => ankleY + Math.sqrt(Math.max(0, (0.985 * (DIMS.t
 
 // ---------- Scenografia ----------
 const flatBench = [
-  { box: [0, 0.2, -0.26], size: [0.32, 0.4, 1.13] },
+  { box: [0, 0.2, -0.26], size: [0.32, 0.4, 1.13], rest: ['chest'], restTol: 0.045 },   // rest: plecy leżą na ławce (test)
   { box: [0, 0.05, 0.3], size: [0.5, 0.1, 0.08], color: 'frame' },
   { box: [0, 0.05, -0.7], size: [0.5, 0.1, 0.08], color: 'frame' },
 ];
@@ -55,7 +55,7 @@ const inclineSetup = {
 };
 const inclineBench = [
   { box: [0, 0.22, 0.25], size: [0.32, 0.44, 0.38] },
-  { box: [0, 0.59, -0.15], size: [0.32, 0.8, 0.08], rx: -55 * Math.PI / 180 },
+  { box: [0, 0.59, -0.15], size: [0.32, 0.8, 0.08], rx: -55 * Math.PI / 180, rest: ['chest'], restTol: 0.045 },
   { box: [0, 0.2, -0.25], size: [0.08, 0.4, 0.08], color: 'frame' },
 ];
 const incline_db = animated({
@@ -220,7 +220,11 @@ const reverse_curl = animated({
 const triceps_oh = animated({
   id: 'triceps_oh', type: 'lower',
   steps: ['Hantel nad głową', 'Opuszczanie za głowę', 'Rozciągnięcie tricepsa', 'Prostowanie ramion'],
-  pose: keyframes({ ...FEET, abd: -9, props: { goblet: true } }, { arm: 178, fore: 179 }, { arm: 170, fore: 25 }),
+  // jeden hantel oburącz: stały chwyt (dłonie ok. 10 cm od siebie pod górnym talerzem), łokcie liczy IK – w górę i lekko w przód;
+  // dłonie schodzą za głowę po łuku (M), nie przez głowę
+  pose: keyframes({ ...FEET, props: { goblet: true } },
+    { hands: { w: 0.1, y: 2.07, z: -0.02, pole: [0.3, 0.4, 1] } }, { hands: { w: 0.1, y: 1.48, z: -0.17, pole: [0.2, 1, 0.5] } },
+    { hands: { w: 0.1, y: 1.78, z: -0.33, pole: [0.2, 1, 0.5] } }),
   cameraTarget: [0, 1.25, 0],
 });
 const pushdown = animated({
@@ -615,7 +619,7 @@ const scap_pushup = animated({
 // Y-raise: klatka na ławce skośnej (jak wiosłowanie na skosie), proste ręce unoszone w przedłużeniu tułowia w literę Y
 const y_raise = animated({
   id: 'y_raise', type: 'lift',
-  scenery: [{ box: [0, 1.04, 0.47], size: [0.34, 0.85, 0.08], rx: 52 * Math.PI / 180 }, { box: [0, 0.45, 0.62], size: [0.08, 0.9, 0.08], color: 'frame' }],
+  scenery: [{ box: [0, 1.04, 0.47], size: [0.34, 0.85, 0.08], rx: 52 * Math.PI / 180, rest: ['chest'], restTol: 0.045 }, { box: [0, 0.45, 0.62], size: [0.08, 0.9, 0.08], color: 'frame' }],
   steps: ['Klatka na ławce, ręce w dół', 'Unoszenie rąk w literę Y', 'Ręce w linii tułowia', 'Opuszczanie'],
   pose: keyframes({ ...FEET, rx: 50, trunk: 52, head: 35, thigh: -8, shin: 14, pron: 90, props: { dumbbells: true } },
     { arm: 0, fore: 0, abd: 9 }, { arm: -122, fore: -122, abd: 34 }),

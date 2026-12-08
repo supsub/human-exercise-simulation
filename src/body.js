@@ -564,18 +564,19 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
       }
     }
     if (props.goblet) {
-      // jeden hantel trzymany pionowo oburącz
-      // górny talerz leży na wnętrzach obu dłoni (ciężar oparty o dłonie, palce obejmują brzeg talerza),
-      // rączka i dolny talerz zwisają pod nim. Geometria zapisana w gobletShape – korzysta z niej test fizyki.
+      // jeden hantel trzymany oburącz, pionowo: górny talerz leży na wnętrzach obu dłoni (palce obejmują brzeg talerza),
+      // rączka i dolny talerz zwisają pod nim. Geometria (base, axis) w gobletShape – korzysta z niej test fizyki
+      // (m.in. czy hantel naprawdę leży w obu dłoniach).
       const pL = joints.wristL.localToWorld(new THREE.Vector3(0, -0.04, 0.004));
       const pR = joints.wristR.localToWorld(new THREE.Vector3(0, -0.04, 0.004));
+      const axis = new THREE.Vector3(0, -1, 0);
       const base = pL.clone().add(pR).multiplyScalar(0.5);
       base.y = Math.max(pL.y, pR.y) + 0.006;
       // talerz wysunięty lekko przed dłonie (od klatki) – nie wchodzi w klatkę, dalej leży na dłoniach
-      const away = base.clone().sub(pointWorld('chest', new THREE.Vector3())); away.y = 0; away.normalize();
-      base.addScaledVector(away, 0.05);
-      const at = (dy) => base.clone().add(new THREE.Vector3(0, dy, 0));
-      gobletShape.base = base; gobletShape.r = 0.1;
+      const away = base.clone().sub(pointWorld('chest', new THREE.Vector3())); away.y = 0;
+      if (away.lengthSq() > 1e-6) base.addScaledVector(away.normalize(), 0.05);
+      const at = (dy) => base.clone().addScaledVector(axis, -dy);
+      gobletShape.base = base; gobletShape.axis = axis; gobletShape.r = 0.1;
       cyl(at(0), at(0.065), 0.1, plateMat);
       cyl(at(0.01), at(-0.17), 0.016, metal);
       cyl(at(-0.15), at(-0.215), 0.1, plateMat);
