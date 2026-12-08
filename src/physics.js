@@ -174,6 +174,11 @@ export function checkPose(body, pose, tol = 0.012) {
     const w = deepest(body, pts, (p) => holding(p) || /^upperArm/.test(p), 0.01);
     if (w && w.depth > tol + 0.01) issues.push({ what: `hantel wchodzi w ${partName(w.part)}`, ...w });
     // hantel w dłoniach: wnętrze każdej dłoni przy spodzie górnego talerza (≤ 2 cm wzdłuż osi, w obrysie talerza)
+    // i skierowane w górę, pod talerz (≤ 45° od pionu) – inaczej dłoń nie może utrzymać ciężaru
+    for (const S of ['L', 'R']) {
+      const e = body.joints['wrist' + S].matrixWorld.elements, up = new THREE.Vector3(e[8], e[9], e[10]).normalize().dot(axis) * -1;
+      if (up < Math.SQRT1_2) issues.push({ what: `dłoń ${S} nie podtrzymuje hantla – wnętrze dłoni nie jest pod talerzem`, part: 'hand' + S, depth: Math.SQRT1_2 - up });
+    }
     for (const S of ['L', 'R']) {
       const palm = body.joints['wrist' + S].localToWorld(new THREE.Vector3(0, -0.04, 0.004)), d = palm.sub(base);
       const along = Math.abs(d.dot(axis)), across = d.addScaledVector(axis, -d.dot(axis)).length();
@@ -237,6 +242,12 @@ export function checkPose(body, pose, tol = 0.012) {
   for (const [a, b, label] of [['thighL', 'thighR', 'uda'], ['shinL', 'shinR', 'golenie'], ['thighL', 'shinR', 'udo i goleń'], ['shinL', 'thighR', 'goleń i udo']]) {
     const d = capsuleOverlap(body, a, b);
     if (d > tol) issues.push({ what: `${label} nachodzą na siebie`, part: a, depth: d });
+  }
+  // 3b. nadgarstek w anatomicznym zakresie: odgięcie ≤ 95° (pompka ok. 80–90°), zgięcie ≤ 80°
+  for (const S of ['L', 'R']) {
+    const x = body.joints['wrist' + S].rotation.x * 180 / Math.PI;
+    if (x > 95) issues.push({ what: `nadgarstek ${S} odgięty ponad zakres`, part: 'hand' + S, depth: x - 95, deg: true });
+    if (x < -80) issues.push({ what: `nadgarstek ${S} zgięty ponad zakres`, part: 'hand' + S, depth: -80 - x, deg: true });
   }
   // 4. podłoga
   for (const name of ['toeL', 'toeR', 'heelL', 'heelR', 'handL', 'handR', 'kneeOutL', 'kneeOutR', 'headTop']) {

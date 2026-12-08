@@ -149,6 +149,25 @@
       const pre = document.createElement('pre'); pre.id = 'gaps'; pre.textContent = rows.join('\n');
       document.body.prepend(pre);
     }
+    // ?wrists – diagnostyka: zakres zgięcia nadgarstka (obrót X, stopnie) i wnętrze dłoni względem pionu
+    if (q.has('wrists')) {
+      const rows = [];
+      for (const ex of list) {
+        let mn = 999, mx = -999, up = [1, -1];
+        for (let i = 0; i < 30; i++) {
+          const t = i / 30;
+          body.setPose(body.resolvePose(ex.pose(sampleExercise(ex, t).depth, { cycleT: t })));
+          for (const S of ['L', 'R']) {
+            const x = body.joints['wrist' + S].rotation.x * 180 / Math.PI; mn = Math.min(mn, x); mx = Math.max(mx, x);
+            const e = body.joints['wrist' + S].matrixWorld.elements; const py = new THREE.Vector3(e[8], e[9], e[10]).normalize().y;
+            up = [Math.min(up[0], py), Math.max(up[1], py)];
+          }
+        }
+        rows.push(`${ex.id.padEnd(20)} wrist.x ${mn.toFixed(0).padStart(5)}..${mx.toFixed(0).padStart(5)}   palm.y ${up[0].toFixed(2)}..${up[1].toFixed(2)}`);
+      }
+      const pre = document.createElement('pre'); pre.id = 'gaps'; pre.textContent = rows.join('\n');
+      document.body.prepend(pre);
+    }
     // ?grips – tabela chwytu: wnętrze dłoni / kciuk (lewa ręka) na początku (A) i w punkcie B
     if (q.has('grips')) {
       const { handOrientation } = await import('../src/physics.js');

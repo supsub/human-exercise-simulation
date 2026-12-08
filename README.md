@@ -94,6 +94,7 @@ Automatycznie – `tools/sheet.html?check` musi zwrócić „OK – brak narusze
 - [ ] ciało, dłonie i stopy (cała podeszwa i śródstopie) nie wchodzą w sprzęt: ławki, siedziska, podnóżki, oparcia
 - [ ] ciało nie wchodzi w drążki, poręcze, wałki i słupki sprzętu (z zapasem na mięśnie wyglądu organicznego); elementy, które mają dociskać ciało (wałek na kostki), oznaczamy `contact: true`
 - [ ] **sprzęt w rękach jest w dłoniach**: hantel oburącz leży górnym talerzem na obu dłoniach (dłonie razem – stały chwyt przez `hands`, nie osobne kąty rąk), dłonie trzymają sztangę na plecach
+- [ ] **chwyt jest fizycznie możliwy**: dłoń, na której leży ciężar, jest zwrócona wnętrzem do ciężaru (hantel oburącz: wnętrza dłoni w górę, pod talerzem – ustawia je `palmsUp()` w `body.js`), a nadgarstek nie przekracza zakresu (wyprost ≤ 95°, zgięcie ≤ 80°). Obejrzyj chwyt z bliska z boku w dolnej fazie, nie tylko z przodu. Diagnostyka: `tools/sheet.html?wrists`
 - [ ] linka wyciągu nie przechodzi przez ciało (także w błędach – np. przy pochyleniu stań dalej od wyciągu)
 - [ ] chwyt zgodny ze specyfikacją z `grips.js` (wnętrze dłoni i kciuk we właściwą stronę)
 - [ ] chwyt nie zmienia się w trakcie ruchu (nachwyt ↔ podchwyt), dłonie nie przesuwają się po drążku

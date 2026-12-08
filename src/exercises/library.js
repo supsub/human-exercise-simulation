@@ -258,7 +258,6 @@ function squatVariant(armGlobal, foreGlobal, uprightness, props, adduct = 0) {
     j.elbowL = j.elbowR = (fore - arm) / D;
     j.neck = -trunk * 0.6;
     // hantel oburącz: nadgarstki odgięte, wnętrza dłoni do góry tworzą „miseczkę” pod górnym talerzem
-    if (props.goblet) { j.wristL = [90 / D, -50 / D, 0]; j.wristR = [90 / D, 50 / D, 0]; }
     return { ...p, root: { ...p.root, rx }, joints: j, props };
   };
 }
