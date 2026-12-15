@@ -7,6 +7,8 @@
 # Wynik: <katalog>/backup-<data>.tar.age (data.dump – pg_dump -Fc, public-schema.sql, manifest.json)
 set -euo pipefail
 : "${DB_URL:?brak DB_URL}" "${AGE_RECIPIENTS:?brak AGE_RECIPIENTS}" "${VERIFY_URL:?brak VERIFY_URL}"
+[[ -n ${AGE_RECIPIENTS// } ]] || { echo "✘ AGE_RECIPIENTS: brak kluczy" >&2; exit 1; }
+for r in $AGE_RECIPIENTS; do [[ $r == age1* ]] || { echo "✘ AGE_RECIPIENTS: „${r:0:20}…” to nie klucz publiczny age (age1…)" >&2; exit 1; }; done
 out=${1:-backup}; mkdir -p "$out"
 # konta (bez nich user_data nie wróci – klucz obcy do auth.users; identities: logowanie przez Google) i plany
 TABLES=(auth.users auth.identities public.user_data)

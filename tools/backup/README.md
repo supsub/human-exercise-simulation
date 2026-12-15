@@ -20,7 +20,7 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
 
 ## Ustawienie (jednorazowo)
 
-1. **Klucz age** – na swoim komputerze (`brew install age` / `apt install age`):
+1. **Klucz age** – na swoim komputerze (`brew install age`; klucze postkwantowe `age-keygen -pq` wymagają age ≥ 1.3 – CI używa 1.4):
    ```sh
    age-keygen -o hes-backup-key.txt
    ```
@@ -41,7 +41,7 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
 
 ## Odtworzenie
 
-Potrzebne: `age` i `pg_restore`/`psql` w wersji co najmniej takiej jak baza (manifest kopii mówi jakiej).
+Potrzebne: `age` (dla klucza postkwantowego ≥ 1.3) i `pg_restore`/`psql` w wersji co najmniej takiej jak baza (manifest kopii mówi jakiej).
 
 1. Baza docelowa **bez danych**: nowy projekt Supabase (włącz to samo logowanie, np. Google) albo ten sam po
    wyczyszczeniu. Zastosuj migracje: `supabase link --project-ref <ref> && supabase db push`.
