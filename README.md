@@ -83,9 +83,9 @@ Podgląd nagrywa `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i k
 
 ## Architektura
 
-![Architektura: kod i wdrożenie, aplikacja w przeglądarce, Supabase, kopie zapasowe](docs/architecture.gif)
-
-Źródło: `tools/architecture.html` (podgląd w przeglądarce odtwarza się w pętli). Po zmianie architektury: `node tools/architecture.cjs` (serwer `python3 tools/serve.py 8766`) nagrywa `docs/architecture.gif`.
+Diagram: [`docs/architecture.html`](docs/architecture.html) – hosting na GitHub Pages, baza Supabase, bezpieczna komunikacja
+przeglądarki z bazą (JWT, RLS), kopie zapasowe i gdzie są sekrety. Jest sprawdzany w testach (`tools/arch-check.mjs`):
+nowy workflow, job, sekret, tabela albo inna wersja biblioteki z CDN bez aktualizacji diagramu zatrzymuje wdrożenie.
 
 ## Struktura
 

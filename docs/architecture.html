@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architektura aplikacji</title>
+<meta name="claude:search" content="Diagram architektury aplikacji do planowania treningów z modelem 3D: hosting na GitHub Pages, baza Supabase, bezpieczna komunikacja przeglądarki z bazą (logowanie Google, JWT, RLS) i codzienne zaszyfrowane kopie zapasowe. Ciemny schemat blokowy z opisem warstw i tabelą sekretów.">
+<!-- Aktualność sprawdza tools/arch-check.mjs (w tools/test.sh): elementy z data-k muszą zgadzać się z kodem
+     (workflowy i joby, sekrety, tabele, biblioteki z CDN). Zmiana architektury bez zmiany tego pliku = czerwone testy. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f141c;--band:#131a25;--card:#182131;--line:#2c3b52;--ink:#e6ebf2;--mute:#9aa8bb;--acc:#4fb3ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:700}
+h2{font-size:21px;line-height:1.25;margin:0 0 10px}
+p{margin:0 0 10px;max-width:68ch}
+.lead{font-size:18px;color:var(--mute);max-width:62ch}
+.facts{display:flex;flex-wrap:wrap;gap:12px 36px;margin-top:22px}
+.facts div{font-size:14px;color:var(--mute)}.facts b{display:block;color:var(--ink);font-size:20px}
+figure{margin:0}.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:860px;height:auto}
+figcaption{color:var(--mute);font-size:14px;margin-top:12px;max-width:80ch}
+svg text{font-family:Inter,system-ui,sans-serif}
+.bx{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.grp{fill:none;stroke:var(--line);stroke-dasharray:5 5}
+.trust{fill:none;stroke:var(--acc);stroke-width:1.6;stroke-dasharray:6 5}
+.t{fill:var(--ink);font-size:14px;font-weight:600}.s{fill:var(--mute);font-size:12px}
+.lb{fill:var(--mute);font-size:11.5px}.gl{fill:var(--mute);font-size:12px;font-weight:600}
+.al{fill:var(--acc);font-size:12px;font-weight:600}
+.ar{fill:none;stroke:#6b7c94;stroke-width:1.6}.ar.a{stroke:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:20px}
+.grid section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.grid section.key{border-color:var(--acc)}
+ul,ol{margin:6px 0 0;padding-left:20px}li{margin:4px 0}
+code{font-size:14px;background:#0f141c;border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:600;font-size:14px}
+.note{color:var(--mute);font-size:14px}
+a{color:var(--acc)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head><body>
+
+<header class="band" style="background:var(--band)"><div class="in">
+  <h1>Architektura aplikacji</h1>
+  <p class="lead">Aplikacja to statyczna strona na GitHub Pages. Przeglądarka rozmawia bezpośrednio z bazą w Supabase,
+    a dostęp do danych pilnują reguły w samej bazie. Kopie robi codziennie GitHub Actions. Nie ma własnego serwera, a wszystko działa na darmowych planach.</p>
+  <div class="facts">
+    <div><b>GitHub Pages</b>hosting plików aplikacji</div>
+    <div><b>Supabase</b>logowanie, baza Postgres, zmiany na żywo</div>
+    <div><b>Codziennie 3:23 UTC</b>zaszyfrowana, sprawdzona kopia</div>
+  </div>
+</div></header>
+
+<main>
+<section class="band"><div class="in">
+<figure>
+  <div class="scroll">
+  <svg viewBox="0 0 1100 560" role="img" aria-label="Kod z repo GitHub trafia po testach na GitHub Pages; przeglądarka pobiera z Pages pliki aplikacji, a z jsDelivr biblioteki, i łączy się bezpośrednio z Supabase: logowanie Google, zapytania z tokenem JWT, reguły RLS w bazie i zmiany na żywo. GitHub Actions co noc robi zaszyfrowaną kopię bazy do prywatnego repo.">
+    <defs>
+      <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6b7c94"/></marker>
+      <marker id="aa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4fb3ff"/></marker>
+    </defs>
+
+    <!-- grupy -->
+    <rect class="grp" x="8" y="8" width="252" height="544" rx="14"/><text class="gl" x="22" y="28">GitHub</text>
+    <rect class="trust" x="640" y="8" width="300" height="544" rx="14"/><text class="al" x="654" y="28">Supabase · granica zaufania</text>
+
+    <!-- GitHub -->
+    <rect class="bx" x="24" y="44" width="220" height="54" rx="10"/><text class="t" x="38" y="67">Ty</text><text class="s" x="38" y="86">git push na main</text>
+    <rect class="bx" x="24" y="140" width="220" height="56" rx="10"/><text class="t" x="38" y="163">Repo (publiczne)</text><text class="s" x="38" y="182">kod, migracje bazy, testy</text>
+    <rect class="bx" x="24" y="238" width="220" height="118" rx="10"/><text class="t" x="38" y="261">GitHub Actions</text>
+    <text class="s" x="38" y="282">Testy i wdrożenie: testy,</text><text class="s" x="38" y="298">akceptacja wyglądu → Pages</text>
+    <text class="s" x="38" y="322">Kopia zapasowa: co noc</text><text class="s" x="38" y="338">sekrety tylko tutaj</text>
+    <rect class="bx" x="24" y="470" width="220" height="56" rx="10"/><text class="t" x="38" y="493">Prywatne repo z kopiami</text><text class="s" x="38" y="512">pliki zaszyfrowane (age)</text>
+
+    <!-- środek -->
+    <rect class="bx" x="330" y="140" width="230" height="56" rx="10"/><text class="t" x="344" y="163">GitHub Pages</text><text class="s" x="344" y="182">tylko pliki statyczne, HTTPS</text>
+    <rect class="bx" x="330" y="250" width="230" height="130" rx="10" style="stroke:var(--ink)"/>
+    <text class="t" x="344" y="274">Przeglądarka</text>
+    <text class="s" x="344" y="296">aplikacja (PWA, działa offline)</text>
+    <text class="s" x="344" y="314">sesja: token JWT użytkownika</text>
+    <text class="s" x="344" y="332">klucz publishable – jawny</text>
+    <text class="s" x="344" y="350">bez żadnych sekretów</text>
+    <rect class="bx" x="330" y="470" width="230" height="56" rx="10"/><text class="t" x="344" y="493">jsDelivr CDN</text>
+    <text class="s" x="344" y="512" data-k="cdn:three@0.170.0">three.js 0.170.0, <tspan data-k="cdn:@supabase/supabase-js@2.49.4">supabase-js 2.49.4</tspan></text>
+
+    <!-- Supabase -->
+    <rect class="bx" x="656" y="44" width="236" height="56" rx="10"/><text class="t" x="670" y="67">Auth</text><text class="s" x="670" y="86">logowanie Google → token JWT</text>
+    <rect class="bx" x="656" y="262" width="268" height="56" rx="10" style="stroke:var(--acc)"/><text class="t" x="670" y="285">API (HTTPS i WSS)</text><text class="s" x="670" y="304">jedno wejście, sprawdza token</text>
+    <rect class="bx" x="656" y="362" width="268" height="86" rx="10" style="stroke:var(--acc)"/>
+    <text class="t" x="670" y="385" data-k="table:public.user_data">Postgres: user_data</text>
+    <text class="al" x="670" y="406">RLS: auth.uid() = user_id</text>
+    <text class="s" x="670" y="425">1 dokument JSON na konto</text>
+    <text class="s" x="670" y="441">rola anon: brak dostępu</text>
+    <rect class="bx" x="656" y="482" width="190" height="54" rx="10"/><text class="t" x="670" y="505">Realtime</text><text class="s" x="670" y="523">zmiany własnego wiersza</text>
+    <rect class="bx" x="956" y="44" width="134" height="56" rx="10"/><text class="t" x="970" y="67">Google</text><text class="s" x="970" y="86">konto</text>
+
+    <!-- GitHub: push, testy, wdrożenie, kopia, migracje -->
+    <path class="ar" d="M134,98 L134,138" marker-end="url(#ah)"/><text class="lb" x="142" y="123">git push</text>
+    <path class="ar" d="M134,196 L134,236" marker-end="url(#ah)"/><text class="lb" x="142" y="221">uruchamia</text>
+    <path class="ar" d="M244,290 L290,290 L290,168 L328,168" marker-end="url(#ah)"/><text class="lb" x="282" y="232" transform="rotate(-90 282 232)" text-anchor="middle">wdraża po testach</text>
+    <path class="ar a" d="M134,356 L134,468" marker-end="url(#aa)"/><text class="lb" x="142" y="452">zaszyfrowana kopia</text>
+    <path class="ar a" d="M654,430 L134,430" marker-end="url(#aa)"/><text class="al" x="400" y="422" text-anchor="middle">co noc pg_dump (Session pooler, sekret)</text>
+    <path class="ar" d="M244,152 L270,152 L270,118 L612,118 L612,392 L654,392" marker-end="url(#ah)"/><text class="lb" x="450" y="110" text-anchor="middle">migracje bazy po pushu (integracja Supabase ↔ GitHub)</text>
+
+    <!-- przeglądarka ↔ Supabase -->
+    <path class="ar" d="M445,196 L445,248" marker-end="url(#ah)"/><text class="lb" x="452" y="226">HTTPS: pliki aplikacji</text>
+    <path class="ar" d="M445,470 L445,382" marker-end="url(#ah)"/><text class="lb" x="452" y="452">biblioteki (wersje przypięte)</text>
+    <path class="ar a" d="M562,290 L654,290" marker-start="url(#aa)" marker-end="url(#aa)"/>
+    <text class="al" x="608" y="282" text-anchor="middle">HTTPS</text><text class="lb" x="608" y="306" text-anchor="middle">+ JWT</text>
+    <path class="ar" d="M774,260 L774,102" marker-start="url(#ah)" marker-end="url(#ah)"/><text class="lb" x="782" y="186">logowanie, nowy token</text>
+    <path class="ar a" d="M774,320 L774,360" marker-end="url(#aa)"/><text class="lb" x="782" y="344">zapytanie z tokenem</text>
+    <path class="ar" d="M750,448 L750,480" marker-end="url(#ah)"/><text class="lb" x="758" y="469">zmiana</text>
+    <path class="ar a" d="M846,509 L932,509 L932,290 L926,290" marker-end="url(#aa)"/><text class="al" x="926" y="470" text-anchor="end">na żywo (WSS)</text>
+    <path class="ar" d="M892,72 L954,72" marker-start="url(#ah)" marker-end="url(#ah)"/><text class="lb" x="923" y="62" text-anchor="middle">OAuth</text>
+  </svg>
+  </div>
+  <figcaption>Niebieskie strzałki to drogi danych użytkownika. Strony na GitHub Pages nigdy nie widzą bazy: przeglądarka łączy się z Supabase sama, a o tym, co wolno odczytać, decydują reguły RLS w bazie, nie kod aplikacji.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in grid">
+  <section>
+    <h2>Hosting: same pliki na GitHub Pages</h2>
+    <p>Strona to HTML, JavaScript i CSS bez kompilacji. Biblioteki (three.js do 3D, supabase-js do bazy) przychodzą z jsDelivr
+      w wersjach przypiętych w <code>index.html</code>. Service worker trzyma kopię plików, więc aplikacja działa też bez sieci.</p>
+    <p>Wdrożenie robi workflow <code data-k="wf:deploy.yml">deploy.yml</code> po każdym pushu na main:</p>
+    <ol>
+      <li><span data-k="job:deploy.yml/test">testy</span>: tłumaczenia, fizyka ćwiczeń i funkcje aplikacji w Chrome bez okna,</li>
+      <li><span data-k="job:deploy.yml/wyglad">wygląd ćwiczeń</span> porównany z zaakceptowanym wzorcem;
+        zmiana czeka na <span data-k="job:deploy.yml/akceptacja">akceptację właściciela</span>,</li>
+      <li><span data-k="job:deploy.yml/deploy">wdrożenie</span> na Pages, tylko gdy wszystko przeszło.</li>
+    </ol>
+  </section>
+  <section>
+    <h2>Baza: jeden wiersz na konto w Supabase</h2>
+    <p>Supabase daje logowanie (Google), Postgres i powiadomienia na żywo. Cały stan użytkownika – plany, treningi,
+      historia, ustawienia – to jeden dokument JSON w tabeli <code>public.user_data</code>, z kluczem obcym do konta.</p>
+    <p>Bez logowania aplikacja działa na danych w przeglądarce (localStorage). Po zalogowaniu łączy je z kontem.
+      Schemat zmieniają tylko migracje z repo (<code>supabase/migrations</code>), wgrywane po pushu przez integrację Supabase z GitHubem.</p>
+  </section>
+  <section class="key">
+    <h2>Komunikacja z bazą: o dostępie decyduje baza, nie strona</h2>
+    <ol>
+      <li><b>Logowanie</b>: przeglądarka przechodzi przez Google do Supabase Auth (OAuth z PKCE) i dostaje token JWT swojego konta.</li>
+      <li><b>Każde zapytanie</b> idzie przez HTTPS prosto do Supabase z jawnym kluczem publishable i tym tokenem. Pages tylko serwuje pliki i nie pośredniczy.</li>
+      <li><b>RLS w Postgresie</b>: odczyt, zapis i usunięcie działają tylko na wierszu, gdzie <code>user_id = auth.uid()</code>. Niezalogowani (rola anon) nie mają dostępu do tabeli.</li>
+      <li><b>Na żywo</b>: zmiany przychodzą przez WebSocket (WSS), z tymi samymi regułami RLS.</li>
+      <li><b>Strażnik formatu</b> w bazie nie pozwoli starszej wersji aplikacji nadpisać danych zapisanych przez nowszą.</li>
+    </ol>
+    <p class="note">Klucz publishable jest w kodzie celowo – sam nic nie otwiera. Klucze z pełnym dostępem (service_role) ani hasło bazy nigdy nie trafiają do przeglądarki ani do repo.</p>
+  </section>
+  <section>
+    <h2>Kopie: codziennie, zaszyfrowane i sprawdzone</h2>
+    <p>Workflow <code data-k="wf:backup.yml">backup.yml</code> (<span data-k="job:backup.yml/backup">job backup</span>) co noc o 3:23 UTC:</p>
+    <ol>
+      <li>robi zrzut kont i danych (<code>pg_dump</code> przez Session pooler),</li>
+      <li>szyfruje go kluczem age (postkwantowym),</li>
+      <li>odszyfrowuje i wczytuje do pustej bazy z migracjami – tak jak po awarii – i sprawdza konto kontrolne z planem i historią,</li>
+      <li>zapisuje plik w prywatnym repo i sprawdza, że to bajt w bajt sprawdzona kopia.</li>
+    </ol>
+    <p class="note">Nieudany krok = brak zapisu i mail od GitHuba. Odtwarzanie: <code>tools/backup/README.md</code>.</p>
+  </section>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="in">
+  <h2>Gdzie są sekrety</h2>
+  <table class="stack">
+    <thead><tr><th>Nazwa</th><th>Gdzie</th><th>Do czego</th></tr></thead>
+    <tbody>
+      <tr><td>Klucz publishable Supabase</td><td>jawny, <code>src/config.js</code></td><td>identyfikuje projekt; dostęp i tak sprawdza RLS</td></tr>
+      <tr><td data-k="secret:SUPABASE_DB_URL"><code>SUPABASE_DB_URL</code></td><td>sekret GitHub Actions</td><td>adres i hasło bazy, tylko dla kopii</td></tr>
+      <tr><td data-k="secret:BACKUP_AGE_KEY"><code>BACKUP_AGE_KEY</code></td><td>sekret GitHub Actions (i kopia u właściciela)</td><td>szyfrowanie i odszyfrowanie kopii</td></tr>
+      <tr><td data-k="var:BACKUP_AGE_RECIPIENT"><code>BACKUP_AGE_RECIPIENT</code></td><td>zmienna GitHub Actions (opcjonalna)</td><td>drugi klucz publiczny, do odczytu kopii poza GitHubem</td></tr>
+      <tr><td data-k="secret:BACKUP_REPO_TOKEN"><code>BACKUP_REPO_TOKEN</code></td><td>sekret GitHub Actions</td><td>zapis tylko do repo z kopiami</td></tr>
+      <tr><td data-k="secret:BACKUP_CHECK_EMAIL"><code>BACKUP_CHECK_EMAIL</code></td><td>sekret GitHub Actions</td><td>konto kontrolne w próbie odtworzenia (maskowane w logach)</td></tr>
+      <tr><td>Sekret klienta Google</td><td>tylko w panelu Supabase</td><td>logowanie przez Google</td></tr>
+    </tbody>
+  </table>
+  <p class="note" style="margin-top:16px">Ten diagram jest sprawdzany przy każdym wdrożeniu (<code>tools/arch-check.mjs</code> w <code>tools/test.sh</code>).
+    Nowy workflow, job, sekret, tabela albo inna wersja biblioteki bez aktualizacji tej strony zatrzyma wdrożenie.</p>
+</div></section>
+</main>
+</body></html>
