@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Kopia zapasowa bazy Supabase (workflow .github/workflows/backup.yml; opis i odtwarzanie: tools/backup/README.md).
 #   DB_URL        – adres bazy (Supabase: Connect → Session pooler; GitHub nie ma IPv6, adres bezpośredni nie działa)
-#   AGE_RECIPIENT – klucz publiczny age (age1…); prywatny ma tylko właściciel – kopię odszyfruje tylko on
-#   VERIFY_URL    – pusty Postgres do próby odtworzenia (w CI: kontener); bez niego kopia nie powstaje
+#   AGE_RECIPIENTS – klucze publiczne age (age1…, oddzielone spacjami); kopię odszyfruje każdy z pasujących kluczy prywatnych
+#   VERIFY_URL    – pusty Postgres do szybkiej próby wczytania zrzutu przed szyfrowaniem (pełną próbę z zaszyfrowanej
+#                   kopii robi potem verify.sh); bez niego kopia nie powstaje
 # Wynik: <katalog>/backup-<data>.tar.age (data.dump – pg_dump -Fc, public-schema.sql, manifest.json)
 set -euo pipefail
-: "${DB_URL:?brak DB_URL}" "${AGE_RECIPIENT:?brak AGE_RECIPIENT}" "${VERIFY_URL:?brak VERIFY_URL}"
+: "${DB_URL:?brak DB_URL}" "${AGE_RECIPIENTS:?brak AGE_RECIPIENTS}" "${VERIFY_URL:?brak VERIFY_URL}"
 out=${1:-backup}; mkdir -p "$out"
 # konta (bez nich user_data nie wróci – klucz obcy do auth.users; identities: logowanie przez Google) i plany
 TABLES=(auth.users auth.identities public.user_data)
@@ -43,5 +44,5 @@ q "$VERIFY_URL" "drop database $db" >/dev/null
 
 server=$(q "$DB_URL" "show server_version")
 printf '{"created":"%s","server":"%s","pg_dump":"%s","rows":{%s}}\n' "$stamp" "$server" "$(pg_dump --version | awk '{print $3}')" "$(IFS=,; echo "${rows[*]}")" > "$work/manifest.json"
-tar -C "$work" -cf - data.dump public-schema.sql manifest.json | age -r "$AGE_RECIPIENT" -o "$out/backup-$stamp.tar.age"
+tar -C "$work" -cf - data.dump public-schema.sql manifest.json | age $(printf -- "-r %s " $AGE_RECIPIENTS) -o "$out/backup-$stamp.tar.age"
 echo "✔ $out/backup-$stamp.tar.age ($(du -h "$out/backup-$stamp.tar.age" | cut -f1))"

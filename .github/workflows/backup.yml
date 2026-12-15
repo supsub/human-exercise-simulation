@@ -1,8 +1,10 @@
 # Codzienna kopia zapasowa bazy Supabase (darmowy plan nie ma kopii) – opis i odtwarzanie: tools/backup/README.md.
-# Zrzut → próba odtworzenia w pustym Postgresie → szyfrowanie kluczem publicznym age → commit do prywatnego repo z kopiami.
+# Zrzut → szyfrowanie (age) → pełna próba odtworzenia z zaszyfrowanego pliku (klucz prywatny z sekretów, restore.sh,
+# migracje z repo) → commit do prywatnego repo z kopiami → sprawdzenie, że w repo leży dokładnie sprawdzony plik.
 # Codzienne połączenie z bazą przy okazji nie pozwala Supabase uśpić projektu po tygodniu bez ruchu.
-# Wymaga: sekrety SUPABASE_DB_URL (Session pooler), BACKUP_REPO_TOKEN (zapis tylko do repo z kopiami);
-#         zmienna BACKUP_AGE_RECIPIENT (klucz publiczny age1…).
+# Wymaga sekretów: SUPABASE_DB_URL (Session pooler), BACKUP_AGE_KEY (klucz prywatny age – AGE-SECRET-KEY-…),
+#   BACKUP_REPO_TOKEN (zapis tylko do repo z kopiami). Opcjonalnie zmienna BACKUP_AGE_RECIPIENT: dodatkowy klucz
+#   publiczny (np. trzymany tylko poza GitHubem), którym też da się odszyfrować kopie.
 name: Kopia zapasowa bazy
 on:
   schedule:
@@ -18,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
-      verify:   # pusta baza na próbę odtworzenia kopii
+      verify:   # pusty Postgres na próby odtworzenia kopii
         image: postgres:17
         env:
           POSTGRES_PASSWORD: verify
@@ -31,23 +33,28 @@ jobs:
         env:
           DB: ${{ secrets.SUPABASE_DB_URL }}
           TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
-          AGE: ${{ vars.BACKUP_AGE_RECIPIENT }}
+          KEY: ${{ secrets.BACKUP_AGE_KEY }}
+          EXTRA: ${{ vars.BACKUP_AGE_RECIPIENT }}
         run: |
           miss=; [ -n "$DB" ] || miss="$miss sekret SUPABASE_DB_URL,"; [ -n "$TOKEN" ] || miss="$miss sekret BACKUP_REPO_TOKEN,"
-          [[ $AGE == age1* ]] || miss="$miss zmienna BACKUP_AGE_RECIPIENT (age1…),"
-          [ -z "$miss" ] || { echo "::error::Brak ustawień kopii:${miss%,} – zob. tools/backup/README.md"; exit 1; }
+          [[ $KEY == *AGE-SECRET-KEY-* ]] || miss="$miss sekret BACKUP_AGE_KEY (AGE-SECRET-KEY-…),"
+          [[ -z $EXTRA || $EXTRA == age1* ]] || miss="$miss zmienna BACKUP_AGE_RECIPIENT musi zaczynać się od age1,"
+          [ -z "$miss" ] || { echo "::error::Brak lub błąd ustawień kopii:${miss%,} – zob. tools/backup/README.md"; exit 1; }
+          (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/age-key.txt")
       - uses: actions/checkout@v7
       - name: Narzędzia (pg_dump 17, age)
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
           sudo apt-get install -y -qq postgresql-client-17 age >/dev/null
           echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
-      - name: Zrzut, próba odtworzenia, szyfrowanie
+          echo "AGE_RECIPIENTS=$(age-keygen -y "$RUNNER_TEMP/age-key.txt") ${{ vars.BACKUP_AGE_RECIPIENT }}" >> "$GITHUB_ENV"
+      - name: Zrzut i szyfrowanie
         env:
           DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
           VERIFY_URL: postgres://postgres:verify@localhost:5432/postgres
         run: tools/backup/backup.sh "$RUNNER_TEMP/out"
+      - name: Próba odtworzenia z zaszyfrowanej kopii (jak po awarii)
+        run: tools/backup/verify.sh "$RUNNER_TEMP/age-key.txt" "$RUNNER_TEMP"/out/*.tar.age postgres://postgres:verify@localhost:5432/postgres
       - uses: actions/checkout@v7
         with:
           repository: ${{ env.BACKUP_REPO }}
@@ -55,9 +62,14 @@ jobs:
           path: store
       - name: Zapis w repo z kopiami
         run: |
-          f=$(ls "$RUNNER_TEMP"/out/*.tar.age); d=store/$(date -u +%Y/%m); mkdir -p "$d"; cp "$f" "$d/"
+          f=$(ls "$RUNNER_TEMP"/out/*.tar.age); rel=$(date -u +%Y/%m)/$(basename "$f"); mkdir -p "store/${rel%/*}"; cp "$f" "store/$rel"
           cd store
           git config user.name "backup-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A; git commit -qm "Kopia $(basename "$f")"
           for i in 1 2 3; do git push -q && break; sleep $((i * 10)); git pull -q --rebase; done
-          echo "✔ $BACKUP_REPO: ${d#store/}/$(basename "$f")" | tee -a "$GITHUB_STEP_SUMMARY"
+          # w repo musi leżeć bajt w bajt ten plik, który przeszedł próbę odtworzenia
+          git fetch -q origin; [ "$(git show "origin/HEAD:$rel" | sha256sum)" = "$(sha256sum < "$f")" ] || { echo "::error::Plik w repo z kopiami różni się od sprawdzonego"; exit 1; }
+          echo "✔ $BACKUP_REPO: $rel – zapisana i sprawdzona (odszyfrowanie + odtworzenie)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sprzątanie klucza
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-key.txt"

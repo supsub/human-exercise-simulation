@@ -5,13 +5,14 @@ codziennie o 3:23 UTC (i na żądanie: Actions → „Kopia zapasowa bazy” →
 
 1. **Zrzut** (`pg_dump`) tabel `auth.users`, `auth.identities` (konta i logowania – bez nich planów nie da się
    przypisać do użytkowników) i `public.user_data` (plany, treningi, historia), plus schemat `public` dla porządku.
-2. **Próba odtworzenia**: zrzut wczytuje się do pustego Postgresa w CI, liczby wierszy muszą się zgadzać z bazą.
-   Kopia, która się nie wczytuje, nie jest zapisywana, a workflow kończy się błędem (GitHub wysyła maila).
-3. **Szyfrowanie** kluczem publicznym [age](https://age-encryption.org). Klucz prywatny ma tylko właściciel –
-   ani GitHub, ani ktoś z dostępem do repo z kopiami ich nie odczyta. Główne repo jest publiczne, więc kopie
-   nigdy nie trafiają do niego ani do artefaktów workflowu.
-4. **Zapis** w prywatnym repo `supsub/human-exercise-simulation-backups`, w katalogach `RRRR/MM/`.
-   Kopie są małe (kilkadziesiąt KB), więc trzymamy wszystkie.
+2. **Szyfrowanie** kluczem [age](https://age-encryption.org) (`backup.sh`). Klucz prywatny jest w sekretach GitHuba.
+   Główne repo jest publiczne, więc kopie nigdy nie trafiają do niego ani do artefaktów workflowu.
+3. **Próba odtworzenia jak po awarii** (`verify.sh`): CI odszyfrowuje zaszyfrowany plik kluczem z sekretów, w pustym
+   Postgresie stawia tabele kont i migracje z `supabase/migrations` (z wyzwalaczami, jak na produkcji), wczytuje dane
+   skryptem `restore.sh` – tym samym, którego używa się po awarii – i porównuje liczby wierszy z manifestem kopii.
+   Kopia, która się nie odszyfrowuje lub nie wczytuje, nie jest zapisywana, a workflow kończy się błędem (GitHub wysyła maila).
+4. **Zapis** w prywatnym repo `supsub/human-exercise-simulation-backups`, w katalogach `RRRR/MM/`; na koniec CI pobiera
+   plik z repo i sprawdza, że to bajt w bajt ten sprawdzony. Kopie są małe (kilkadziesiąt KB), więc trzymamy wszystkie.
 
 Przy okazji codzienne połączenie z bazą nie pozwala Supabase uśpić projektu po tygodniu bez ruchu.
 GitHub wyłącza zaplanowane workflowy w publicznym repo po 60 dniach bez commitów – wtedy przyjdzie mail,
@@ -23,10 +24,12 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
    ```sh
    age-keygen -o hes-backup-key.txt
    ```
-   Plik `hes-backup-key.txt` to klucz prywatny: schowaj go w menedżerze haseł (bez niego kopie są bezużyteczne).
-   Linia `Public key: age1…` to klucz publiczny.
-2. **Klucz publiczny** – w repo `human-exercise-simulation`: Settings → Secrets and variables → Actions →
-   zakładka **Variables** → `BACKUP_AGE_RECIPIENT` = `age1…`.
+   Całą zawartość pliku (linia `AGE-SECRET-KEY-…`) wpisz w repo `human-exercise-simulation`: Settings → Secrets and
+   variables → Actions → **Secrets** → `BACKUP_AGE_KEY`. Plik zachowaj też u siebie (np. w menedżerze haseł) –
+   GitHub nie pokaże już sekretu, a bez klucza kopie są bezużyteczne.
+2. *(opcjonalnie)* **Drugi klucz tylko poza GitHubem** – jeśli chcesz móc odszyfrować kopie także wtedy, gdy klucz
+   z sekretów przepadnie: osobny `age-keygen`, jego klucz publiczny (`age1…`) jako zmienna (**Variables**)
+   `BACKUP_AGE_RECIPIENT`. Kopie szyfrują się wtedy dla obu kluczy.
 3. **Adres bazy** – w Supabase: Connect → **Session pooler** (adres bezpośredni działa tylko przez IPv6, którego
    GitHub nie ma), z wpisanym hasłem bazy: `postgresql://postgres.<ref>:<hasło>@aws-0-<region>.pooler.supabase.com:5432/postgres`.
    W GitHub: zakładka **Secrets** → `SUPABASE_DB_URL`.
