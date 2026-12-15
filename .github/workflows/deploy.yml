@@ -75,7 +75,7 @@ jobs:
             echo
             cat raport/podsumowanie.md
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: steps.spr.outputs.zmiany == 'true'
         with:
           name: wyglad-raport
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.head_ref || github.ref_name }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wyglad-raport
           path: raport
