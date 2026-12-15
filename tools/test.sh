@@ -19,6 +19,9 @@ if ! miss=$(node tools/i18n-keys.mjs --missing en 2>&1) || ! echo "$miss" | grep
   echo "✘ brakujące tłumaczenia (node tools/i18n-keys.mjs --missing en):"; echo "$miss" | head -20; I18N_FAIL=1
 fi
 
+# diagram architektury (docs/architecture.html) zgodny z kodem: workflowy, joby, sekrety, tabele, wersje bibliotek z CDN
+node tools/arch-check.mjs || ARCH_FAIL=1
+
 P=${PARTS:-6}
 URL="http://127.0.0.1:$PORT"
 JOBS=()
@@ -43,6 +46,7 @@ if [ -n "$WYPID" ]; then
   [ $wcode -gt 1 ] && status=1
 fi
 [ -n "$I18N_FAIL" ] && status=1
+[ -n "$ARCH_FAIL" ] && status=1
 TOTAL=$(( $(date +%s) - T0 ))
 if [ $TOTAL -gt $BUDGET ]; then echo "✘ testy trwały $TOTAL s – limit to $BUDGET s"; status=1; fi
 [ $status = 0 ] && echo "WSZYSTKO OK" || echo "SĄ BŁĘDY – nie wdrażać"

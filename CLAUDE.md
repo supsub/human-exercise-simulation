@@ -12,5 +12,7 @@ Pełny opis: `README.md` i `docs/index.html`. Najważniejsze:
     Akceptacja dotyczy tylko pokazanych zmian – po każdej kolejnej zmianie wyglądu pytasz od nowa.
   - Nigdy nie edytuj `tests/wyglad/odcisk.json` ręcznie, nie akceptuj bez zgody właściciela, nie zatwierdzaj
     przebiegów w GitHubie i nie zmieniaj ustawień środowiska `akceptacja-wygladu`.
+- Zmiana architektury (hosting, baza, workflow, job, sekret, tabela, biblioteka z CDN) = aktualizacja
+  `docs/architecture.html`; pilnuje tego `tools/arch-check.mjs` w `tools/test.sh`.
 - Przed commitem: `tools/test.sh` (fizyka, funkcje aplikacji, wygląd).
 - Przy commicie zmieniającym aplikację: `src/version.js` (BUILT, VERSION) i wpis w dzienniku zmian `docs/index.html`.

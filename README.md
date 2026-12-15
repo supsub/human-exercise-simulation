@@ -83,6 +83,12 @@ Każda nowa funkcja widoczna dla użytkownika dostaje krótki filmik (kilkanaśc
 Film demo na spotkania (16:9, ok. 1 min) – `node tools/preview.cjs demo` (sekcja „Jak to wygląda”); po większej zmianie wyglądu nagrywamy go od nowa (renderowany klatka po klatce: kilkadziesiąt minut bez karty graficznej).
 Podgląd nagrywa `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i kliknięcia) dopisujemy do `SCENES` w tym pliku, wynik trafia do `docs/video/<nazwa>.mp4` (+ plakat `.jpg`, ok. 100–200 KB). Wymaga Playwrighta z Chromium i ffmpeg; gdy sieć blokuje CDN – `LIBS=<katalog>` (opis w nagłówku skryptu).
 
+## Architektura
+
+Diagram: [`docs/architecture.html`](docs/architecture.html) – hosting na GitHub Pages, baza Supabase, bezpieczna komunikacja
+przeglądarki z bazą (JWT, RLS), kopie zapasowe i gdzie są sekrety. Jest sprawdzany w testach (`tools/arch-check.mjs`):
+nowy workflow, job, sekret, tabela albo inna wersja biblioteki z CDN bez aktualizacji diagramu zatrzymuje wdrożenie.
+
 ## Struktura
 
 | Plik | Rola |
