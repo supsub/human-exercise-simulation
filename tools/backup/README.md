@@ -5,13 +5,15 @@ codziennie o 3:23 UTC (i na żądanie: Actions → „Kopia zapasowa bazy” →
 
 1. **Zrzut** (`pg_dump`) tabel `auth.users`, `auth.identities` (konta i logowania – bez nich planów nie da się
    przypisać do użytkowników) i `public.user_data` (plany, treningi, historia), plus schemat `public` dla porządku.
-2. **Próba odtworzenia**: zrzut wczytuje się do pustego Postgresa w CI, liczby wierszy muszą się zgadzać z bazą.
-   Kopia, która się nie wczytuje, nie jest zapisywana, a workflow kończy się błędem (GitHub wysyła maila).
-3. **Szyfrowanie** kluczem publicznym [age](https://age-encryption.org). Klucz prywatny ma tylko właściciel –
-   ani GitHub, ani ktoś z dostępem do repo z kopiami ich nie odczyta. Główne repo jest publiczne, więc kopie
-   nigdy nie trafiają do niego ani do artefaktów workflowu.
-4. **Zapis** w prywatnym repo `supsub/human-exercise-simulation-backups`, w katalogach `RRRR/MM/`.
-   Kopie są małe (kilkadziesiąt KB), więc trzymamy wszystkie.
+2. **Szyfrowanie** kluczem [age](https://age-encryption.org) (`backup.sh`). Klucz prywatny jest w sekretach GitHuba.
+   Główne repo jest publiczne, więc kopie nigdy nie trafiają do niego ani do artefaktów workflowu.
+3. **Próba odtworzenia jak po awarii** (`verify.sh`): CI odszyfrowuje zaszyfrowany plik kluczem z sekretów, w pustym
+   Postgresie stawia tabele kont i migracje z `supabase/migrations` (z wyzwalaczami, jak na produkcji), wczytuje dane
+   skryptem `restore.sh` – tym samym, którego używa się po awarii – i porównuje liczby wierszy z manifestem kopii.
+   Jeśli ustawiony jest sekret `BACKUP_CHECK_EMAIL`, sprawdza też, że to konto wróciło z logowaniem, planem i historią.
+   Kopia, która się nie odszyfrowuje lub nie wczytuje, nie jest zapisywana, a workflow kończy się błędem (GitHub wysyła maila).
+4. **Zapis** w prywatnym repo `supsub/human-exercise-simulation-backups`, w katalogach `RRRR/MM/`; na koniec CI pobiera
+   plik z repo i sprawdza, że to bajt w bajt ten sprawdzony. Kopie są małe (kilkadziesiąt KB), więc trzymamy wszystkie.
 
 Przy okazji codzienne połączenie z bazą nie pozwala Supabase uśpić projektu po tygodniu bez ruchu.
 GitHub wyłącza zaplanowane workflowy w publicznym repo po 60 dniach bez commitów – wtedy przyjdzie mail,
@@ -19,14 +21,16 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
 
 ## Ustawienie (jednorazowo)
 
-1. **Klucz age** – na swoim komputerze (`brew install age` / `apt install age`):
+1. **Klucz age** – na swoim komputerze (`brew install age`; klucze postkwantowe `age-keygen -pq` wymagają age ≥ 1.3 – CI używa 1.4):
    ```sh
    age-keygen -o hes-backup-key.txt
    ```
-   Plik `hes-backup-key.txt` to klucz prywatny: schowaj go w menedżerze haseł (bez niego kopie są bezużyteczne).
-   Linia `Public key: age1…` to klucz publiczny.
-2. **Klucz publiczny** – w repo `human-exercise-simulation`: Settings → Secrets and variables → Actions →
-   zakładka **Variables** → `BACKUP_AGE_RECIPIENT` = `age1…`.
+   Całą zawartość pliku (linia `AGE-SECRET-KEY-…`) wpisz w repo `human-exercise-simulation`: Settings → Secrets and
+   variables → Actions → **Secrets** → `BACKUP_AGE_KEY`. Plik zachowaj też u siebie (np. w menedżerze haseł) –
+   GitHub nie pokaże już sekretu, a bez klucza kopie są bezużyteczne.
+2. *(opcjonalnie)* **Drugi klucz tylko poza GitHubem** – jeśli chcesz móc odszyfrować kopie także wtedy, gdy klucz
+   z sekretów przepadnie: osobny `age-keygen`, jego klucz publiczny (`age1…`) jako zmienna (**Variables**)
+   `BACKUP_AGE_RECIPIENT`. Kopie szyfrują się wtedy dla obu kluczy.
 3. **Adres bazy** – w Supabase: Connect → **Session pooler** (adres bezpośredni działa tylko przez IPv6, którego
    GitHub nie ma), z wpisanym hasłem bazy: `postgresql://postgres.<ref>:<hasło>@aws-0-<region>.pooler.supabase.com:5432/postgres`.
    W GitHub: zakładka **Secrets** → `SUPABASE_DB_URL`.
@@ -34,11 +38,14 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
    Repository access: *Only select repositories* → `human-exercise-simulation-backups`;
    Permissions → Repository → **Contents: Read and write**. Sekret `BACKUP_REPO_TOKEN`.
    Token wygasa (najdłużej rok, jeśli nie wybierzesz „No expiration”) – wtedy workflow zgłosi błąd i trzeba go odnowić.
-5. Actions → „Kopia zapasowa bazy” → **Run workflow** i sprawdź, czy w repo z kopiami pojawił się plik.
+5. *(opcjonalnie)* **Konto kontrolne** – sekret `BACKUP_CHECK_EMAIL` z adresem konta, które po odtworzeniu musi mieć
+   logowanie, plan i historię treningów (z choć jedną zrobioną serią). Potwierdza, że wraca prawdziwe konto z produkcji.
+   W logach są tylko liczby, adres jest maskowany (repo jest publiczne).
+6. Actions → „Kopia zapasowa bazy” → **Run workflow** i sprawdź, czy w repo z kopiami pojawił się plik.
 
 ## Odtworzenie
 
-Potrzebne: `age` i `pg_restore`/`psql` w wersji co najmniej takiej jak baza (manifest kopii mówi jakiej).
+Potrzebne: `age` (dla klucza postkwantowego ≥ 1.3) i `pg_restore`/`psql` w wersji co najmniej takiej jak baza (manifest kopii mówi jakiej).
 
 1. Baza docelowa **bez danych**: nowy projekt Supabase (włącz to samo logowanie, np. Google) albo ten sam po
    wyczyszczeniu. Zastosuj migracje: `supabase link --project-ref <ref> && supabase db push`.
