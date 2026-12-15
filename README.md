@@ -56,6 +56,12 @@ Każda nowa funkcja widoczna dla użytkownika dostaje krótki filmik (kilkanaśc
 Film demo na spotkania (16:9, ok. 1 min) – `node tools/preview.cjs demo` (sekcja „Jak to wygląda”); po większej zmianie wyglądu nagrywamy go od nowa (renderowany klatka po klatce: kilkadziesiąt minut bez karty graficznej).
 Podgląd nagrywa `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i kliknięcia) dopisujemy do `SCENES` w tym pliku, wynik trafia do `docs/video/<nazwa>.mp4` (+ plakat `.jpg`, ok. 100–200 KB). Wymaga Playwrighta z Chromium i ffmpeg; gdy sieć blokuje CDN – `LIBS=<katalog>` (opis w nagłówku skryptu).
 
+## Architektura
+
+![Architektura: kod i wdrożenie, aplikacja w przeglądarce, Supabase, kopie zapasowe](docs/architecture.gif)
+
+Źródło: `tools/architecture.html` (podgląd w przeglądarce odtwarza się w pętli). Po zmianie architektury: `node tools/architecture.cjs` (serwer `python3 tools/serve.py 8766`) nagrywa `docs/architecture.gif`.
+
 ## Struktura
 
 | Plik | Rola |
