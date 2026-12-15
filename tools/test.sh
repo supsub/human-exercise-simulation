@@ -23,6 +23,9 @@ P=${PARTS:-6}
 URL="http://127.0.0.1:$PORT"
 JOBS=()
 for k in $(seq 0 $((P - 1))); do JOBS+=("$URL/tools/sheet.html?check&part=$k/$P#check" "$URL/tools/smoke.html?part=$k/$P&${SMOKE_ARGS:-}#result"); done
+# wygląd ćwiczeń (tools/wyglad.py) równolegle – lokalnie tylko informacja: zmianę wyglądu akceptuje właściciel projektu
+# w GitHubie (job „Akceptacja wyglądu” w .github/workflows/deploy.yml, tam też jest osobny test). Błąd testu = błąd.
+if [ -z "$GITHUB_ACTIONS" ]; then WY=$(mktemp); python3 tools/wyglad.py sprawdz > "$WY" 2>&1 & WYPID=$!; fi
 start=$(date +%s)
 out=$(DEADLINE=$((T0 + BUDGET - 3)) TIMEOUT=${TIMEOUT:-$BUDGET} python3 tools/run_pages.py "${JOBS[@]}"); status=$?
 echo "$out"
@@ -33,6 +36,12 @@ echo "$out"
 ANNOTATE='^(✘|BŁĘDY|BRAK)|^[a-z0-9_]+ (\[[^]]+\] |chwyt: )'
 [ -n "$GITHUB_ACTIONS" ] && echo "$out" | grep -E "$ANNOTATE" | sed 's/^/::error title=Testy::/'
 echo "czas: $(( $(date +%s) - start )) s"
+if [ -n "$WYPID" ]; then
+  wait $WYPID; wcode=$?
+  echo "== wygląd ćwiczeń"; cat "$WY"; rm -f "$WY"
+  [ $wcode = 1 ] && echo "⚠ zmiany wyglądu wymagają akceptacji właściciela – pokaż raport: tools/wyglad.py raport <katalog> (README: Zmiany wyglądu ćwiczeń)"
+  [ $wcode -gt 1 ] && status=1
+fi
 [ -n "$I18N_FAIL" ] && status=1
 TOTAL=$(( $(date +%s) - T0 ))
 if [ $TOTAL -gt $BUDGET ]; then echo "✘ testy trwały $TOTAL s – limit to $BUDGET s"; status=1; fi

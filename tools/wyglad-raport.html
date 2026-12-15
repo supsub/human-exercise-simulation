@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <title>Wygląd ćwiczeń – raport zmian (przed / po)</title>
+  <!-- Raport zmian wyglądu: stara wersja kodu (zaakceptowany wygląd, katalog ?stare=…/ z podkatalogiem src/) obok bieżącej.
+       Dla każdego zmienionego ćwiczenia / błędu jeden obraz: cała sylwetka w pozycji A i B (przed / po) oraz zbliżenie
+       na miejsce największej zmiany z mapą różnic. Tworzy go tools/wyglad.py raport (zapisuje PNG i podsumowanie).
+       Ręcznie: git archive <commit> src | tar -x -C .wyglad-stare, potem
+       http://localhost:8000/tools/wyglad-raport.html?stare=/.wyglad-stare/ -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+  <style>
+    body { margin: 0; background: #0f141c; color: #e6ebf2; font: 13px system-ui, sans-serif; padding: 12px; }
+    img { display: block; max-width: 100%; margin: 0 0 18px; }
+  </style>
+</head>
+<body>
+  <pre id="raport">trwa…</pre>
+  <div id="out"></div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { fingerprint, diff, posePose, TIMES } from './wyglad.js';
+
+    const q = new URLSearchParams(location.search);
+    const pre = document.getElementById('raport');
+    const CELL = 320, COLS = 4, HEAD = 44;
+
+    async function load(prefix) {
+      const [b, ix, c] = await Promise.all([import(prefix + 'src/body.js'), import(prefix + 'src/exercises/index.js'), import(prefix + 'src/exercises/common.js')]);
+      return { createBody: b.createBody, exercises: [...ix.EXERCISES, ...(ix.EXTRA_CHECKED ?? [])], sampleExercise: c.sampleExercise, computeActivations: c.computeActivations };
+    }
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setSize(CELL, CELL);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const COLORS = { pad: 0x343b48, frame: 0x5d6572, metal: 0x9aa1ab, wall: 0x232a36 };
+    function world(mods) {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0f141c);
+      scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1a1f28, 1.3));
+      const sun = new THREE.DirectionalLight(0xffffff, 2.0); sun.position.set(2.5, 4.5, 3); scene.add(sun);
+      const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 48), new THREE.MeshStandardMaterial({ color: 0x1b2230 }));
+      floor.rotation.x = -Math.PI / 2; scene.add(floor);
+      scene.add(new THREE.GridHelper(6, 24, 0x2c3648, 0x222a38));
+      const body = mods.createBody({ look: 'organic', sex: 'm' });
+      scene.add(body.root);
+      const scenery = new THREE.Group(); scene.add(scenery);
+      return { scene, body, scenery, mods, byId: Object.fromEntries(mods.exercises.map((e) => [e.id, e])) };
+    }
+    // sprzęt w scenie (ławki, drążki) – jak w tools/sheet.html
+    function setScenery(w, defs = []) {
+      w.scenery.clear();
+      for (const d of defs) {
+        const mat = new THREE.MeshStandardMaterial({ color: COLORS[d.color ?? (d.box ? 'pad' : 'metal')] });
+        let m;
+        if (d.box) { m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); m.position.set(...d.box); m.scale.set(...d.size); m.rotation.x = d.rx ?? 0; }
+        else {
+          const a = new THREE.Vector3(...d.cyl[0]), b = new THREE.Vector3(...d.cyl[1]);
+          m = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), mat);
+          m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(d.r ?? 0.02, a.distanceTo(b), d.r ?? 0.02);
+          m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        }
+        w.scenery.add(m);
+      }
+    }
+    function variant(ex, vid) {
+      const m = vid === 'ok' ? null : ex.mistakes.find((x) => x.id === vid);
+      return { params: m?.params ?? {}, name: m ? m.name : 'poprawna technika' };
+    }
+    function setAt(w, ex, vid, t) {
+      posePose(w.body, ex, variant(ex, vid).params, t, w.mods.sampleExercise);
+      setScenery(w, ex.scenery);
+      w.scene.updateMatrixWorld(true);
+    }
+    const camOf = (ex) => {
+      const tg = new THREE.Vector3(...(ex.cameraTarget ?? [0, 0.85, 0]));
+      return { tg, pos: new THREE.Vector3(...ex.cameraPosition).sub(tg).multiplyScalar(1.15).add(tg) };
+    };
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.03, 50);
+    function shot(w, pos, tg) {
+      camera.position.copy(pos); camera.lookAt(tg); camera.updateMatrixWorld();
+      renderer.render(w.scene, camera);
+      return renderer.domElement;
+    }
+    // punkty ciała do pomiaru przesunięcia: stawy, znaczniki i środki brył (z nazwą części, jak w odcisku)
+    function samplePoints(w) {
+      const out = [], v = new THREE.Vector3();
+      w.scene.traverseVisible((o) => { if (o.isMesh && o.parent && o !== w.scenery && o.parent !== w.scenery && o.geometry !== undefined) out.push(o.getWorldPosition(v.clone())); });
+      return out;
+    }
+
+    try {
+      const S = q.get('stare');
+      if (!S) throw new Error('brak parametru ?stare=katalog/ (stara wersja kodu)');
+      const [oldMods, newMods] = await Promise.all([load(S), load('../')]);
+      const d = diff(fingerprint(oldMods), fingerprint(newMods));
+      const A = world(oldMods), B = world(newMods);
+      const out = [], seen = new Set();
+      for (const ch of d) {
+        // obraz tylko dla pierwszego zmienionego wariantu ćwiczenia (najczęściej poprawnej techniki) – pozostałe warianty
+        // tego ćwiczenia w raporcie tekstem; zmiana wspólna dla wielu ćwiczeń nie daje setek obrazów
+        if (seen.has(ch.id)) { out.push({ id: ch.id, variant: ch.variant, kind: ch.kind, parts: ch.parts, name: ch.variant, maxCm: 0, t: 0, png: null }); continue; }
+        seen.add(ch.id);
+        const exB = B.byId[ch.id], exA = A.byId[ch.id];
+        const ex = exB ?? exA;
+        const name = (ex.name ?? ch.id) + ' — ' + (ch.variant === 'ok' ? 'poprawna technika' : `błąd: ${variant(ex, ch.variant).name ?? ch.variant}`);
+        const cv = document.createElement('canvas');
+        cv.width = CELL * COLS; cv.height = HEAD + CELL * 2;
+        const g = cv.getContext('2d');
+        g.fillStyle = '#0f141c'; g.fillRect(0, 0, cv.width, cv.height);
+        g.fillStyle = '#e6ebf2'; g.font = '600 17px system-ui, sans-serif';
+        g.fillText(`${name}  (${ch.id} [${ch.variant}])`, 10, 19);
+        g.font = '13px system-ui, sans-serif'; g.fillStyle = '#ffb86b';
+        g.fillText(ch.kind === 'zmiana' ? 'zmienione: ' + ch.parts.join(', ') : ch.kind === 'nowe' ? 'nowe ćwiczenie / błąd – nie było go we wzorcu' : 'usunięte – jest tylko we wzorcu', 10, 37);
+        const label = (txt, x, y) => { g.font = '600 13px system-ui, sans-serif'; const wd = g.measureText(txt).width + 12; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x, y, wd, 22); g.fillStyle = '#fff'; g.fillText(txt, x + 6, y + 15); };
+        // największe przesunięcie (bieżąca wersja względem starej): chwila i miejsce
+        let best = { d: 0, t: exB?.phases?.[1] ? exB.phases[1].end - 0.01 : 0.5, p: null };
+        if (exA && exB) for (let i = 0; i < 40; i++) {
+          const t = i / 40;
+          setAt(A, exA, ch.variant, t); setAt(B, exB, ch.variant, t);
+          const pa = samplePoints(A), pb = samplePoints(B);
+          if (pa.length === pb.length) pa.forEach((p, k) => { const dd = p.distanceTo(pb[k]); if (dd > best.d) best = { d: dd, t, p: pb[k] }; });
+        }
+        // rząd 1: cała sylwetka w pozycji A i B
+        const tB = (ex.phases?.[1]?.end ?? 0.5) - 0.01;
+        [[0.01, 'A'], [tB, 'B']].forEach(([t, nm], k) => {
+          for (const [w, e, j, tag] of [[A, exA, 0, 'przed'], [B, exB, 1, 'po']]) {
+            const x = (k * 2 + j) * CELL;
+            if (!e) { label(`${tag}: brak`, x + 6, HEAD + 6); continue; }
+            setAt(w, e, ch.variant, t);
+            const c = camOf(e);
+            g.drawImage(shot(w, c.pos, c.tg), x, HEAD);
+            label(`${tag} · ${nm}`, x + 6, HEAD + 6);
+          }
+        });
+        // rząd 2: zbliżenie w chwili największej zmiany + różnica
+        const y2 = HEAD + CELL;
+        if (exA && exB) {
+          setAt(A, exA, ch.variant, best.t); setAt(B, exB, ch.variant, best.t);
+          const c = camOf(exB);
+          const f = best.p ?? c.tg.clone();
+          const pos = f.clone().addScaledVector(c.pos.clone().sub(c.tg).normalize(), best.p ? 0.6 : 2);
+          const imgs = [];
+          for (const [w, j, tag] of [[A, 0, 'przed'], [B, 1, 'po']]) {
+            g.drawImage(shot(w, pos, f), j * CELL, y2);
+            imgs.push(g.getImageData(j * CELL, y2, CELL, CELL));
+            label(`${tag} · zbliżenie t=${best.t.toFixed(2)}`, j * CELL + 6, y2 + 6);
+          }
+          const [a, b] = imgs, dimg = g.createImageData(CELL, CELL);
+          let changed = 0;
+          for (let i = 0; i < a.data.length; i += 4) {
+            const dd = Math.abs(a.data[i] - b.data[i]) + Math.abs(a.data[i + 1] - b.data[i + 1]) + Math.abs(a.data[i + 2] - b.data[i + 2]);
+            const gray = (b.data[i] + b.data[i + 1] + b.data[i + 2]) / 3 * 0.45;
+            if (dd > 30) { changed++; dimg.data.set([255, 70, 70, 255], i); } else dimg.data.set([gray, gray, gray, 255], i);
+          }
+          g.putImageData(dimg, 2 * CELL, y2);
+          label('różnica (czerwone)', 2 * CELL + 6, y2 + 6);
+          g.fillStyle = '#c9d3e0'; g.font = '14px system-ui, sans-serif';
+          const lines = [
+            best.d > 0.0005 ? `największe przesunięcie: ${(best.d * 100).toFixed(1)} cm` : 'bez przesunięcia brył –',
+            best.d > 0.0005 ? `w chwili t = ${best.t.toFixed(2)} cyklu` : 'zmiana kształtu, koloru',
+            best.d > 0.0005 ? '' : 'albo aktywacji mięśni',
+            `zmienione piksele zbliżenia: ${(changed / (CELL * CELL) * 100).toFixed(1)}%`,
+          ];
+          lines.forEach((l, i) => g.fillText(l, 3 * CELL + 14, y2 + 40 + i * 24));
+        }
+        const png = cv.toDataURL('image/jpeg', 0.88);
+        const img = new Image(); img.src = png; document.getElementById('out').appendChild(img);
+        out.push({ id: ch.id, variant: ch.variant, kind: ch.kind, parts: ch.parts, name, maxCm: +(best.d * 100).toFixed(1), t: best.t, png });
+      }
+      window.__raport = out;
+      pre.textContent = out.length ? `OK – ${out.length} zmian(y) wyglądu w raporcie (${seen.size} ćwiczeń)` : 'OK – brak zmian wyglądu między wersjami';
+    } catch (e) {
+      pre.textContent = 'BŁĄD raportu: ' + (e.stack || e);
+    }
+  </script>
+</body>
+</html>
