@@ -3,7 +3,7 @@
 # Oszczędnie z API GitHuba (bez logowania: 60 zapytań na godzinę z jednego IP):
 #  – główny sygnał: wersja na stronie (GitHub Pages bez limitu) – wdrożenie rusza tylko po zielonych testach,
 #  – API najwyżej raz na minutę, tylko żeby wcześnie wyłapać czerwony przebieg; przy błędzie – jego adnotacje.
-# Użycie: tools/ci-status.sh   (kod wyjścia 0 = wdrożone)
+# Użycie: tools/ci-status.sh   (kod wyjścia 0 = wdrożone, 3 = zmiany wyglądu czekają na akceptację)
 cd "$(dirname "$0")/.."
 REPO=supsub/human-exercise-simulation
 SHA=$(git rev-parse HEAD); VER=$(grep -o "VERSION = '[^']*'" src/version.js)
@@ -16,6 +16,9 @@ for i in $(seq 1 40); do                      # do 10 min (co 15 s)
 d=json.load(sys.stdin); r=d.get('workflow_runs') or []
 print(f\"{r[0]['status']} {r[0]['conclusion']} {r[0]['id']}\" if r else ('LIMIT' if 'message' in d else 'czeka'))" 2>/dev/null)
     case "$run" in
+      "waiting"*)
+        echo "CZEKA – zmiany wyglądu ćwiczeń czekają na akceptację właściciela: https://github.com/$REPO/actions/runs/${run##* }"
+        exit 3;;
       "completed failure"*|"completed cancelled"*|"completed timed_out"*)
         echo "BŁĄD – przebieg CI: $run"
         api "actions/runs/${run##* }/jobs" | python3 -c "import json,sys,urllib.request

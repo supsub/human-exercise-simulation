@@ -730,12 +730,17 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   // Hantel oburącz (goblet, prostowanie ramion nad głową): wnętrza dłoni pod górnym talerzem, czyli skierowane w górę –
   // przeciw ciężarowi. Dobieramy obrót przedramienia (oś Y nadgarstka, w zakresie od podchwytu do nachwytu) i zgięcie
   // nadgarstka (oś X, odgięcie do 90°, zgięcie do 60°) tak, żeby wnętrze dłoni (oś Z) było jak najbliżej pionu w górę.
-  const _pq = new THREE.Quaternion(), _qy = new THREE.Quaternion(), _qx = new THREE.Quaternion(), _n = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _ay = new THREE.Vector3(0, 1, 0);
-  function palmsUp() {
+  // inward > 0 (props.palmsIn): dłonie obejmują talerz od spodu i z boków jak miseczka – wnętrza dłoni w górę i do
+  // środka (0.8 ≈ 40° od pionu; test fizyki dopuszcza do 45°), palce owinięte wokół brzegu talerza. Tak trzyma się
+  // hantel w goblet squat – płasko w górę (inward 0) palce sterczały tam na boki, w klatkę.
+  const _tgt = new THREE.Vector3(), _pq = new THREE.Quaternion(), _qy = new THREE.Quaternion(), _qx = new THREE.Quaternion(), _n = new THREE.Vector3(), _ax = new THREE.Vector3(1, 0, 0), _ay = new THREE.Vector3(0, 1, 0);
+  function palmsUp(inward = 0) {
     root.updateWorldMatrix(true, true);
     for (const S of ['L', 'R']) {
       const wr = joints['wrist' + S], sx = S === 'L' ? 1 : -1;
       wr.parent.getWorldQuaternion(_pq);
+      // „do środka” = wzdłuż osi bioder ciała (w poziomie), niezależnie od obrotu całej sylwetki w scenie
+      _tgt.setFromMatrixColumn(root.matrixWorld, 0).setY(0).normalize().multiplyScalar(-sx * inward).setY(1).normalize();
       let best = -2, bx = 0, by = 0;
       for (let pr = -10; pr <= 190; pr += 10) {
         const y = -sx * pr * Math.PI / 180;
@@ -743,7 +748,7 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
         for (let xd = -60; xd <= 90; xd += 5) {
           _qx.setFromAxisAngle(_ax, xd * Math.PI / 180);
           _n.set(0, 0, 1).applyQuaternion(_qx).applyQuaternion(_qy).applyQuaternion(_pq);
-          const score = _n.y - Math.abs(xd) * 0.0005;           // przy remisie – mniej zgięty nadgarstek
+          const score = _n.dot(_tgt) - Math.abs(xd) * 0.0005;           // przy remisie – mniej zgięty nadgarstek
           if (score > best) { best = score; bx = xd; by = y; }
         }
       }
@@ -754,7 +759,7 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
 
   function setPose(pose) {
     applyAngles(pose);
-    if (pose.props?.goblet) palmsUp();
+    if (pose.props?.goblet) palmsUp(pose.props.palmsIn ?? 0);
     if (pose.props?.bar && pose.props.bar.on !== 'front') {
       alignHandsToBar(pose.props.bar.grip);
       // wyciskanie: nadgarstek lekko odgięty, drążek nad kośćmi przedramienia

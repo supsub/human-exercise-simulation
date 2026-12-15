@@ -50,6 +50,31 @@ Aplikacja jest po polsku i po angielsku. Język wybiera się w ⚙ („Język / 
 
 `tools/test.sh` (ok. 30 s) – test fizyki ćwiczeń (`tools/sheet.html?check`, liczony raz – szkielet i bryły kolizyjne są wspólne dla obu sylwetek) i testy podstawowych funkcji (`tools/smoke.html`: tryb gościa, dodawanie ćwiczeń, logowanie przy nowym planie, przełącznik sylwetki, ekran wczytywania, wylogowanie). Wszystko równolegle w kilku przeglądarkach bez okna (`tools/run_pages.py`, własny serwer `tools/serve.py`); aplikacja w ramce testów nie rysuje 3D. Twardy limit: cały przebieg najwyżej 100 s (`BUDGET`), przekroczenie to błąd. Chwilowy błąd sieci przy pobieraniu bibliotek z CDN nie jest błędem aplikacji – `run_pages.py` wykrywa go od razu i powtarza stronę w nowej przeglądarce (do 3 prób, w limicie czasu). Uruchamiamy przed każdym commitem; GitHub Actions (`.github/workflows/deploy.yml`) uruchamia je przy każdym pushu i wdraża stronę na GitHub Pages tylko wtedy, gdy przejdą. Nowa funkcja = nowy scenariusz w `tools/smoke.html`.
 
+## Zmiany wyglądu ćwiczeń – akceptacja właściciela
+
+**Każda zmiana wyglądu ćwiczenia wymaga akceptacji właściciela projektu** – żadna poprawka nie może po cichu zmienić
+wyglądu innego, starszego ćwiczenia. Pilnuje tego odcisk wyglądu (`tools/wyglad.js`): dla każdego ćwiczenia i każdego
+typowego błędu, w 8 chwilach cyklu i dla obu sylwetek – położenie każdej bryły ciała i sprzętu (z dokładnością do 1 mm,
+łącznie z palcami), kształt i kolor brył, sprzęt w scenie, kamera i aktywacja mięśni (kolory), pogrupowane na części
+ciała („dłoń i palce L”, „stopa R”, „sprzęt trzymany / przy ciele”…). Zaakceptowany wzorzec: `tests/wyglad/odcisk.json`.
+To czysta matematyka bez rysowania – wynik jest identyczny lokalnie i w CI.
+
+- `tools/wyglad.py sprawdz` – porównanie z wzorcem (kilka sekund; uruchamia je też `tools/test.sh` – lokalnie jako ostrzeżenie).
+  Wynik mówi, które ćwiczenie / błąd i która część ciała się zmieniła, np. `goblet_squat [ok]: dłoń i palce L, dłoń i palce R`.
+- `tools/wyglad.py raport <katalog>` – obrazy „przed / po” każdej zmiany (stara wersja = commit, który ustawił wzorzec):
+  cała sylwetka w pozycji A i B, zbliżenie w chwili największej zmiany i mapa różnic (`tools/wyglad-raport.html`).
+- **Akceptacja tylko w GitHubie**: workflow „Testy i wdrożenie” (job „Wygląd ćwiczeń”) przy zmianie wyglądu dodaje raport
+  z obrazami do podsumowania przebiegu, a job „Akceptacja wyglądu” czeka w środowisku `akceptacja-wygladu` na
+  zatwierdzenie (**Review deployments → Approve and deploy**; z telefonu: aplikacja GitHub). Po zatwierdzeniu zapisuje
+  nowy wzorzec (commit „Akceptacja wyglądu: …” z nazwą zatwierdzającego) i dopiero wtedy wdraża stronę.
+  **Reject** – nic się nie wdraża, wzorzec zostaje. Job sprawdza przez API, że zatwierdził człowiek – bez recenzenta
+  w środowisku nic nie zaakceptuje.
+- Jednorazowe ustawienie: Settings → Environments → `akceptacja-wygladu` → **Required reviewers**: właściciel projektu.
+- Wzorca **nie edytujemy ręcznie** (także Claude) – `tools/wyglad.py akceptuj` uruchamia tylko workflow akceptacji.
+- Zmiana wyglądu w pracy z Claude: przed pushem pokazać właścicielowi raport (`tools/wyglad.py raport`) i wypisać, które
+  ćwiczenia się zmieniły – także te zmienione przy okazji. Zmiany niezamierzone poprawiamy przed pushem.
+- `tools/ci-status.sh` kończy się kodem 3 („CZEKA”), gdy przebieg czeka na akceptację wyglądu.
+
 ## Podgląd funkcji (filmik)
 
 Każda nowa funkcja widoczna dla użytkownika dostaje krótki filmik (kilkanaście–kilkadziesiąt sekund, ekran telefonu, po polsku) w sekcji „Nowości – podgląd” na stronie projektu (`docs/index.html`, link „▶ podgląd” przy wpisie w dzienniku zmian).
@@ -92,6 +117,8 @@ Podgląd nagrywa `node tools/preview.cjs <nazwa>`: scenariusz (dane startowe i k
 
 ## Checklista jakości ćwiczenia (przed każdym commitem zmieniającym animacje)
 
+Najpierw: `tools/wyglad.py sprawdz` – zmieniły się tylko te ćwiczenia, które miały się zmienić? (sekcja „Zmiany wyglądu ćwiczeń”).
+
 Automatycznie – `tools/sheet.html?check` musi zwrócić „OK – brak naruszeń fizyki” (sprawdza 60 chwil cyklu, poprawną technikę i każdy błąd):
 
 - [ ] sprzęt (sztanga, hantle, hantel oburącz) nie wchodzi w ciało, dłonie nie wchodzą w tułów, głowę ani uda
@@ -101,7 +128,7 @@ Automatycznie – `tools/sheet.html?check` musi zwrócić „OK – brak narusze
 - [ ] ciało, dłonie i stopy (cała podeszwa i śródstopie) nie wchodzą w sprzęt: ławki, siedziska, podnóżki, oparcia
 - [ ] ciało nie wchodzi w drążki, poręcze, wałki i słupki sprzętu (z zapasem na mięśnie wyglądu organicznego); elementy, które mają dociskać ciało (wałek na kostki), oznaczamy `contact: true`
 - [ ] **sprzęt w rękach jest w dłoniach**: hantel oburącz leży górnym talerzem na obu dłoniach (dłonie razem – stały chwyt przez `hands`, nie osobne kąty rąk), dłonie trzymają sztangę na plecach
-- [ ] **chwyt jest fizycznie możliwy**: dłoń, na której leży ciężar, jest zwrócona wnętrzem do ciężaru (hantel oburącz: wnętrza dłoni w górę, pod talerzem – ustawia je `palmsUp()` w `body.js`), a nadgarstek nie przekracza zakresu (wyprost ≤ 95°, zgięcie ≤ 80°). Obejrzyj chwyt z bliska z boku w dolnej fazie, nie tylko z przodu. Diagnostyka: `tools/sheet.html?wrists`
+- [ ] **chwyt jest fizycznie możliwy**: dłoń, na której leży ciężar, jest zwrócona wnętrzem do ciężaru (hantel oburącz: wnętrza dłoni w górę, pod talerzem – ustawia je `palmsUp()` w `body.js`; w goblet squat dłonie miseczką, `props.palmsIn`), a nadgarstek nie przekracza zakresu (wyprost ≤ 95°, zgięcie ≤ 80°). Obejrzyj chwyt z bliska z boku w dolnej fazie, nie tylko z przodu. Diagnostyka: `tools/sheet.html?wrists`
 - [ ] linka wyciągu nie przechodzi przez ciało (także w błędach – np. przy pochyleniu stań dalej od wyciągu)
 - [ ] chwyt zgodny ze specyfikacją z `grips.js` (wnętrze dłoni i kciuk we właściwą stronę)
 - [ ] chwyt nie zmienia się w trakcie ruchu (nachwyt ↔ podchwyt), dłonie nie przesuwają się po drążku

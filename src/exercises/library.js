@@ -270,7 +270,7 @@ const front_squat = animated({
 const goblet_squat = animated({
   id: 'goblet_squat', camera: 'stand',
   steps: ['Hantel przy klatce', 'Zejście w dół', 'Dolna pozycja', 'Wstawanie'],
-  pose: squatVariant(-22, -158, 0.7, { goblet: true }, 55),
+  pose: squatVariant(-22, -158, 0.7, { goblet: true, palmsIn: 0.8 }, 55),   // dłonie miseczką pod talerzem (body.js palmsUp)
   cameraTarget: [0, 0.8, 0],
 });
 const deadlift = animated({

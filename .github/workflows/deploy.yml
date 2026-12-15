@@ -1,15 +1,14 @@
-# Testy przed każdym wdrożeniem: fizyka ćwiczeń (obie sylwetki) i podstawowe funkcje aplikacji (tools/test.sh).
-# Strona na GitHub Pages aktualizuje się tylko, gdy wszystkie testy przejdą.
-# (Wymaga: Settings → Pages → Source: „GitHub Actions”.)
+# Testy przed każdym wdrożeniem: fizyka ćwiczeń (obie sylwetki) i podstawowe funkcje aplikacji (tools/test.sh)
+# oraz wygląd ćwiczeń (tools/wyglad.py) – każda zmiana wyglądu czeka na akceptację właściciela projektu.
+# Strona na GitHub Pages aktualizuje się tylko, gdy wszystkie testy przejdą, a zmiany wyglądu (jeśli są) zostały zatwierdzone.
+# (Wymaga: Settings → Pages → Source: „GitHub Actions” oraz Settings → Environments → „akceptacja-wygladu”
+#  z właścicielem projektu w „Required reviewers” – opis w README, „Zmiany wyglądu ćwiczeń”.)
 name: Testy i wdrożenie
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -23,9 +22,129 @@ jobs:
         env:
           PARTS: 4          # 4 rdzenie
           SMOKE_ARGS: slow=3
+
+  # Wygląd ćwiczeń: odcisk każdego ćwiczenia i błędu (położenie brył ciała i sprzętu, kolory, aktywacja mięśni)
+  # porównany z zaakceptowanym wzorcem tests/wyglad/odcisk.json. Przy zmianie: raport przed / po w podsumowaniu przebiegu.
+  wyglad:
+    name: Wygląd ćwiczeń
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write   # obrazy raportu na gałęzi wyglad-raporty (podgląd w podsumowaniu przebiegu)
+    outputs:
+      zmiany: ${{ steps.spr.outputs.zmiany }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # raport: stara wersja = commit, który ustawił wzorzec
+      - name: Sterownik przeglądarki
+        run: python3 -m pip install --quiet --break-system-packages websocket-client
+      - id: spr
+        name: Porównanie z zaakceptowanym wyglądem
+        run: |
+          mkdir -p raport
+          set +e
+          python3 tools/wyglad.py sprawdz --zapisz raport/odcisk-nowy.json | tee raport/zmiany.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          if [ "$code" = 2 ]; then echo "::error title=Wygląd ćwiczeń::$(head -1 raport/zmiany.txt)"; exit 1; fi
+          echo "zmiany=$([ "$code" = 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          if [ "$code" = 0 ]; then echo "### Wygląd ćwiczeń bez zmian ✔" >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Raport przed / po
+        if: steps.spr.outputs.zmiany == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 tools/wyglad.py raport raport --url "https://raw.githubusercontent.com/$REPO/wyglad-raporty/$RUN"
+          # obrazy na osobnej gałęzi (ostatnie 20 przebiegów, jeden commit) – żeby było je widać w podsumowaniu przebiegu
+          D=$(mktemp -d)
+          if git fetch -q origin wyglad-raporty 2>/dev/null; then git archive FETCH_HEAD | tar -x -C "$D"; fi
+          mkdir -p "$D/$RUN" && cp raport/*.jpg raport/index.html "$D/$RUN/"
+          ls -1 "$D" | sort -n | head -n -20 | while read -r old; do rm -rf "${D:?}/$old"; done
+          git -C "$D" init -q -b wyglad-raporty
+          git -C "$D" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add -A
+          git -C "$D" -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Raporty zmian wyglądu ćwiczeń (ostatnie 20 przebiegów)"
+          git -C "$D" push -qf "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" wyglad-raporty || echo "::warning::Nie udało się zapisać obrazów raportu na gałęzi wyglad-raporty (są w artefakcie)"
+          {
+            echo "## ⏸ Zmiany wyglądu ćwiczeń – czekają na akceptację"
+            echo
+            echo "Wdrożenie ruszy dopiero po zatwierdzeniu: na górze tej strony **Review deployments → akceptacja-wygladu → Approve and deploy**."
+            echo "Odrzucenie (**Reject**) zatrzymuje wdrożenie, a zaakceptowany wygląd zostaje bez zmian."
+            echo
+            cat raport/podsumowanie.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.spr.outputs.zmiany == 'true'
+        with:
+          name: wyglad-raport
+          path: raport/
+
+  # Akceptacja zmian wyglądu: job czeka na zatwierdzenie w środowisku „akceptacja-wygladu” (wymagany recenzent:
+  # właściciel projektu). Po zatwierdzeniu zapisuje nowy wzorzec (commit na tej samej gałęzi) i odblokowuje wdrożenie.
+  akceptacja:
+    name: Akceptacja wyglądu
+    needs: wyglad
+    if: needs.wyglad.outputs.zmiany == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: akceptacja-wygladu
+    permissions:
+      contents: write   # commit z nowym wzorcem
+      actions: read     # kto zatwierdził przebieg
+    steps:
+      - name: Czy zmianę zatwierdził człowiek
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # bez wymaganego recenzenta w środowisku job ruszyłby od razu – wtedy nie ma zatwierdzenia i nic nie akceptujemy
+          kto=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/approvals" \
+            --jq '[.[] | select(.state == "approved") | select(any(.environments[]; .name == "akceptacja-wygladu")) | .user.login] | unique | join(", ")')
+          if [ -z "$kto" ]; then
+            echo "::error title=Akceptacja wyglądu::Brak zatwierdzenia przez człowieka. Ustaw Settings → Environments → akceptacja-wygladu → Required reviewers (właściciel projektu) i uruchom przebieg ponownie."
+            exit 1
+          fi
+          echo "KTO=$kto" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: wyglad-raport
+          path: raport
+      - name: Nowy wzorzec wyglądu
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # akceptujemy dokładnie ten wygląd, który był w raporcie – tylko gdy gałąź nadal wskazuje na ten commit
+          if [ "$(git rev-parse HEAD)" != "$SHA" ]; then
+            echo "::error title=Akceptacja wyglądu::Na gałęzi jest już nowszy commit – zatwierdź przebieg najnowszego (zawiera też te zmiany)."
+            exit 1
+          fi
+          cp raport/odcisk-nowy.json tests/wyglad/odcisk.json
+          lista=$(grep -oE '^[a-z0-9_]+ \[' raport/zmiany.txt | cut -d' ' -f1 | sort -u | paste -sd, - | sed 's/,/, /g')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tests/wyglad/odcisk.json
+          git commit -q -m "Akceptacja wyglądu: ${lista:-zmiany}" -m "Zatwierdził: $KTO
+          Raport: $RUN_URL
+
+          $(cat raport/zmiany.txt)"
+          git push -q
+          echo "### ✔ Zmiany wyglądu zaakceptowane ($KTO), nowy wzorzec: $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
   deploy:
-    needs: test
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, wyglad, akceptacja]
+    # po testach; zmiany wyglądu tylko po akceptacji
+    if: >-
+      always() && needs.test.result == 'success' && needs.wyglad.result == 'success' &&
+      (needs.wyglad.outputs.zmiany == 'false' || needs.akceptacja.result == 'success') &&
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -37,6 +156,15 @@ jobs:
       url: ${{ steps.d1.outputs.page_url || steps.d2.outputs.page_url || steps.d3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # przebieg czekał na akceptację wyglądu, a w tym czasie na main trafił nowszy kod – wdroży go jego własny przebieg
+      # (inaczej stara wersja mogłaby nadpisać nowszą); commit z nowym wzorcem wyglądu się nie liczy
+      - name: Czy to nadal najnowsza wersja
+        run: |
+          git fetch -q --depth=1 origin main
+          if ! git diff --quiet HEAD FETCH_HEAD -- . ':(exclude)tests/wyglad'; then
+            echo "::error title=Wdrożenie::Na main jest już nowszy kod – tę wersję pomijamy, wdroży ją przebieg najnowszego commita."
+            exit 1
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

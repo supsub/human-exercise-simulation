@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <title>Wygląd ćwiczeń – porównanie ze wzorcem</title>
+  <!-- Test wyglądu: odcisk każdego ćwiczenia (tools/wyglad.js) porównany z zaakceptowanym wzorcem tests/wyglad/odcisk.json.
+       Wynik w <pre id="wyglad">: „OK – …” albo lista zmian; nowy odcisk w window.__odcisk (tools/wyglad.py zapisuje go przy akceptacji).
+       Otwórz: http://localhost:8000/tools/wyglad.html  (opcjonalnie ?only=goblet_squat,curl) -->
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  </script>
+  <style>body { background: #0f141c; color: #e6ebf2; font: 13px ui-monospace, monospace; padding: 12px; }</style>
+</head>
+<body>
+  <pre id="wyglad">trwa…</pre>
+  <script type="module">
+    import { createBody } from '../src/body.js';
+    import { EXERCISES, EXTRA_CHECKED } from '../src/exercises/index.js';
+    import { sampleExercise, computeActivations } from '../src/exercises/common.js';
+    import { fingerprint, diff, describe, variantsOf } from './wyglad.js';
+    const pre = document.getElementById('wyglad');
+    try {
+      const only = new URLSearchParams(location.search).get('only')?.split(',') ?? null;
+      const t0 = performance.now();
+      const exercises = [...EXERCISES, ...EXTRA_CHECKED];
+      const cur = fingerprint({ createBody, exercises, sampleExercise, computeActivations }, only);
+      window.__odcisk = cur;
+      const res = await fetch('../tests/wyglad/odcisk.json', { cache: 'no-store' });
+      let base = res.ok ? await res.json() : {};
+      delete base._opis;
+      if (only) base = Object.fromEntries(Object.entries(base).filter(([k]) => only.includes(k)));
+      const d = diff(base, cur);
+      window.__zmiany = d;
+      const n = variantsOf(exercises.filter((e) => !only || only.includes(e.id))).length;
+      const s = ((performance.now() - t0) / 1000).toFixed(1);
+      pre.textContent = !res.ok ? `ZMIANY WYGLĄDU: brak wzorca tests/wyglad/odcisk.json (${n} wariantów) – ${s} s`
+        : d.length ? `ZMIANY WYGLĄDU (${d.length}) – wymagają akceptacji:\n` + d.map(describe).join('\n')
+        : `OK – wygląd ${exercises.length} ćwiczeń (${n} wariantów z typowymi błędami) zgodny ze wzorcem – ${s} s`;
+    } catch (e) {
+      pre.textContent = 'BŁĄD testu wyglądu: ' + (e.stack || e);
+    }
+  </script>
+</body>
+</html>
