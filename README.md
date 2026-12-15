@@ -63,16 +63,18 @@ To czysta matematyka bez rysowania – wynik jest identyczny lokalnie i w CI.
   Wynik mówi, które ćwiczenie / błąd i która część ciała się zmieniła, np. `goblet_squat [ok]: dłoń i palce L, dłoń i palce R`.
 - `tools/wyglad.py raport <katalog>` – obrazy „przed / po” każdej zmiany (stara wersja = commit, który ustawił wzorzec):
   cała sylwetka w pozycji A i B, zbliżenie w chwili największej zmiany i mapa różnic (`tools/wyglad-raport.html`).
-- **Akceptacja tylko w GitHubie**: workflow „Testy i wdrożenie” (job „Wygląd ćwiczeń”) przy zmianie wyglądu dodaje raport
-  z obrazami do podsumowania przebiegu, a job „Akceptacja wyglądu” czeka w środowisku `akceptacja-wygladu` na
-  zatwierdzenie (**Review deployments → Approve and deploy**; z telefonu: aplikacja GitHub). Po zatwierdzeniu zapisuje
-  nowy wzorzec (commit „Akceptacja wyglądu: …” z nazwą zatwierdzającego) i dopiero wtedy wdraża stronę.
-  **Reject** – nic się nie wdraża, wzorzec zostaje. Job sprawdza przez API, że zatwierdził człowiek – bez recenzenta
-  w środowisku nic nie zaakceptuje.
-- Jednorazowe ustawienie: Settings → Environments → `akceptacja-wygladu` → **Required reviewers**: właściciel projektu.
-- Wzorca **nie edytujemy ręcznie** (także Claude) – `tools/wyglad.py akceptuj` uruchamia tylko workflow akceptacji.
-- Zmiana wyglądu w pracy z Claude: przed pushem pokazać właścicielowi raport (`tools/wyglad.py raport`) i wypisać, które
-  ćwiczenia się zmieniły – także te zmienione przy okazji. Zmiany niezamierzone poprawiamy przed pushem.
+- **Akceptacja w czacie z Claude** (zwykła droga): Claude pokazuje właścicielowi obrazy z raportu i listę wszystkich
+  zmienionych ćwiczeń (także zmienionych przy okazji). Dopiero po wyraźnym „akceptuję” uruchamia
+  `tools/wyglad.py akceptuj --tylko goblet_squat --czat "słowa właściciela"` – to zapisuje wzorzec i robi osobny commit
+  „Akceptacja wyglądu: …” (tylko plik wzorca, w treści słowa akceptacji). Skrypt odmawia, gdy zmienione jest jeszcze
+  coś spoza `--tylko`. Zmiany niezamierzone poprawiamy, zamiast akceptować.
+- **CI pilnuje**: workflow „Testy i wdrożenie” (job „Wygląd ćwiczeń”) przy wyglądzie różnym od wzorca nie wdraża strony
+  i dodaje raport z obrazami do podsumowania przebiegu – czyli nic niezaakceptowanego nie trafi na stronę.
+- **Awaryjnie w GitHubie** (np. zmiana spoza czatu): job „Akceptacja wyglądu” czeka w środowisku `akceptacja-wygladu`
+  na zatwierdzenie (**Review deployments → Approve and deploy**), zapisuje wzorzec i wdraża. Działa tylko, gdy
+  w Settings → Environments → `akceptacja-wygladu` jest ustawiony **Required reviewers** (właściciel) – bez tego job
+  się zatrzymuje (sprawdza przez API, że zatwierdził człowiek).
+- Wzorca **nie edytujemy ręcznie**; Claude nie akceptuje niczego bez wyraźnej zgody właściciela w czacie.
 - `tools/ci-status.sh` kończy się kodem 3 („CZEKA”), gdy przebieg czeka na akceptację wyglądu.
 
 ## Podgląd funkcji (filmik)

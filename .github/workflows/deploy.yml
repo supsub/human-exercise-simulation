@@ -1,5 +1,6 @@
 # Testy przed każdym wdrożeniem: fizyka ćwiczeń (obie sylwetki) i podstawowe funkcje aplikacji (tools/test.sh)
-# oraz wygląd ćwiczeń (tools/wyglad.py) – każda zmiana wyglądu czeka na akceptację właściciela projektu.
+# oraz wygląd ćwiczeń (tools/wyglad.py) – każda zmiana wyglądu wymaga akceptacji właściciela projektu: zwykle w czacie
+# z Claude (commit „Akceptacja wyglądu: …” przed pushem – wtedy tu już nie ma zmian), awaryjnie tutaj (job „Akceptacja wyglądu”).
 # Strona na GitHub Pages aktualizuje się tylko, gdy wszystkie testy przejdą, a zmiany wyglądu (jeśli są) zostały zatwierdzone.
 # (Wymaga: Settings → Pages → Source: „GitHub Actions” oraz Settings → Environments → „akceptacja-wygladu”
 #  z właścicielem projektu w „Required reviewers” – opis w README, „Zmiany wyglądu ćwiczeń”.)
@@ -123,7 +124,7 @@ jobs:
             echo "::error title=Akceptacja wyglądu::Na gałęzi jest już nowszy commit – zatwierdź przebieg najnowszego (zawiera też te zmiany)."
             exit 1
           fi
-          cp raport/odcisk-nowy.json tests/wyglad/odcisk.json
+          cp raport/odcisk-nowy.json tests/wyglad/odcisk.json   # = tools/wyglad.py akceptuj --ci (ten sam odcisk, co w raporcie)
           lista=$(grep -oE '^[a-z0-9_]+ \[' raport/zmiany.txt | cut -d' ' -f1 | sort -u | paste -sd, - | sed 's/,/, /g')
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

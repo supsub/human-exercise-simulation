@@ -2,15 +2,20 @@
 """Wygląd ćwiczeń: porównanie z zaakceptowanym wzorcem, raport „przed / po”, akceptacja.
 
 Każda zmiana wyglądu ćwiczenia (ruch, dłonie, sprzęt, kształt i kolor brył, aktywacja mięśni) wymaga akceptacji
-właściciela projektu. Wzorzec: tests/wyglad/odcisk.json (odcisk z tools/wyglad.js). Zmienia go TYLKO workflow
-„Testy i wdrożenie” po zatwierdzeniu zmiany w GitHubie (job „Akceptacja wyglądu”) – nie edytujemy go ręcznie.
+właściciela projektu. Wzorzec: tests/wyglad/odcisk.json (odcisk z tools/wyglad.js) – nie edytujemy go ręcznie.
+Zmienia go tylko akceptacja: w czacie z Claude (`akceptuj`, po wyraźnym „akceptuję” właściciela, osobny commit)
+albo w GitHubie (job „Akceptacja wyglądu” w workflow „Testy i wdrożenie”, wymaga zatwierdzenia w środowisku).
 
 Użycie:
   tools/wyglad.py sprawdz [--zapisz PLIK]    porównanie z wzorcem; kod 0 = bez zmian, 1 = są zmiany, 2 = błąd
   tools/wyglad.py raport KATALOG [--url URL] obrazy przed/po każdej zmiany (stara wersja = commit, który ustawił wzorzec)
                                              + index.html i podsumowanie.md (obrazy z adresu URL, jeśli podany);
                                              STARE=<commit> – porównanie z innym commitem
-  tools/wyglad.py akceptuj                   zapisuje bieżący odcisk jako wzorzec (tylko workflow akceptacji)
+  tools/wyglad.py akceptuj --tylko ID,ID --czat "słowa właściciela"
+                                             akceptacja w czacie: zapisuje nowy wzorzec i robi osobny commit
+                                             „Akceptacja wyglądu: …” (tylko ten plik). Odmawia, gdy zmienione są inne
+                                             ćwiczenia niż --tylko (akceptujemy dokładnie to, co pokazał raport).
+  tools/wyglad.py akceptuj --ci              zapis wzorca bez commita – dla joba „Akceptacja wyglądu” w GitHubie
 Wymaga Google Chrome / Chromium i python3 z websocket-client (jak tools/test.sh). CHROME – ścieżka przeglądarki.
 """
 import base64, json, os, shutil, socket, subprocess, sys, tempfile, time, urllib.request
@@ -22,8 +27,8 @@ WZORZEC = os.path.join(ROOT, 'tests', 'wyglad', 'odcisk.json')
 STARE = '.wyglad-stare'
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium') or shutil.which('chromium-browser')
 SANDBOX = ['--no-sandbox'] if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS') or os.geteuid() == 0 else []
-OPIS = ('Zaakceptowany wygląd ćwiczeń (tools/wyglad.js). NIE EDYTOWAĆ RĘCZNIE – zmienia go tylko workflow '
-        '„Testy i wdrożenie” po akceptacji zmiany wyglądu przez właściciela projektu (README: Zmiany wyglądu ćwiczeń).')
+OPIS = ('Zaakceptowany wygląd ćwiczeń (tools/wyglad.js). NIE EDYTOWAĆ RĘCZNIE – zmienia go tylko akceptacja zmiany '
+        'wyglądu przez właściciela projektu: w czacie (tools/wyglad.py akceptuj) albo w GitHubie (README: Zmiany wyglądu ćwiczeń).')
 
 
 def free_port():
@@ -160,9 +165,23 @@ if __name__ == '__main__':
     elif a[0] == 'raport' and len(a) > 1:
         report(a[1], a[a.index('--url') + 1] if '--url' in a else None)
     elif a[0] == 'akceptuj':
-        text, odcisk, _ = check()
+        ci = '--ci' in a
+        tylko = a[a.index('--tylko') + 1].split(',') if '--tylko' in a else None
+        czat = a[a.index('--czat') + 1] if '--czat' in a else None
+        if not ci and not (tylko and czat):
+            raise SystemExit('akceptacja w czacie wymaga --tylko ID,ID (zaakceptowane ćwiczenia) i --czat "słowa właściciela"')
+        text, odcisk, zmiany = check()
         if not odcisk: raise SystemExit(text)
+        if not zmiany: raise SystemExit(text + '\nnic do akceptacji')
+        if tylko:
+            inne = sorted({z['id'] for z in zmiany} - set(tylko))
+            if inne: raise SystemExit(f'{text}\nODMOWA – zmienione są też ćwiczenia spoza akceptacji: {", ".join(inne)}')
         write_fingerprint(WZORZEC, odcisk)
         print(f'{text}\nwzorzec zapisany: tests/wyglad/odcisk.json')
+        if not ci:
+            ids = sorted({z['id'] for z in zmiany})
+            body = f'Zaakceptował właściciel projektu w czacie z Claude: „{czat}”\n\n' + text
+            subprocess.run(['git', 'commit', '-q', '-m', f'Akceptacja wyglądu: {", ".join(ids)}', '-m', body, '--', 'tests/wyglad/odcisk.json'], cwd=ROOT, check=True)
+            print('commit: ' + git('log', '-1', '--format=%h %s'))
     else:
         print(__doc__); sys.exit(2)
