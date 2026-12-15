@@ -1,5 +1,5 @@
 {
- "_opis": "Zaakceptowany wygląd ćwiczeń (tools/wyglad.js). NIE EDYTOWAĆ RĘCZNIE – zmienia go tylko workflow „Testy i wdrożenie” po akceptacji zmiany wyglądu przez właściciela projektu (README: Zmiany wyglądu ćwiczeń).",
+ "_opis": "Zaakceptowany wygląd ćwiczeń (tools/wyglad.js). NIE EDYTOWAĆ RĘCZNIE – zmienia go tylko akceptacja zmiany wyglądu przez właściciela projektu: w czacie (tools/wyglad.py akceptuj) albo w GitHubie (README: Zmiany wyglądu ćwiczeń).",
  "pushup": {
   "ok": {
    "aktywacja mięśni (kolory)": "fdea2939c0392d3a",
@@ -1877,8 +1877,8 @@
  "goblet_squat": {
   "ok": {
    "aktywacja mięśni (kolory)": "01be30f463529b67",
-   "dłoń i palce L": "e84f741df325d82e",
-   "dłoń i palce R": "20ac7b0573facf96",
+   "dłoń i palce L": "c636071104dc3172",
+   "dłoń i palce R": "53ba67012d4b8092",
    "głowa i szyja": "b8bbaf0593bacac6",
    "miednica": "84d3fbd50876b076",
    "podudzie L": "1bce85d9b21da00a",
@@ -1887,7 +1887,7 @@
    "przedramię R": "5728f093f00e5a34",
    "ramię L": "5175c3d00b05ac8b",
    "ramię R": "f541cf0c1f921e2f",
-   "sprzęt trzymany / przy ciele": "6c312cad7558458e",
+   "sprzęt trzymany / przy ciele": "158976e5b104c1d6",
    "sprzęt w scenie, kamera": "c63229cd12b8d30e",
    "stopa L": "af8a4619737bfbb2",
    "stopa R": "d14a28b9db48beca",
@@ -1898,8 +1898,8 @@
   },
   "valgus": {
    "aktywacja mięśni (kolory)": "8f1b1f641b45a487",
-   "dłoń i palce L": "e84f741df325d82e",
-   "dłoń i palce R": "20ac7b0573facf96",
+   "dłoń i palce L": "c636071104dc3172",
+   "dłoń i palce R": "53ba67012d4b8092",
    "głowa i szyja": "b8bbaf0593bacac6",
    "miednica": "84d3fbd50876b076",
    "podudzie L": "1e125617ad456dac",
@@ -1908,7 +1908,7 @@
    "przedramię R": "5728f093f00e5a34",
    "ramię L": "5175c3d00b05ac8b",
    "ramię R": "f541cf0c1f921e2f",
-   "sprzęt trzymany / przy ciele": "6c312cad7558458e",
+   "sprzęt trzymany / przy ciele": "158976e5b104c1d6",
    "sprzęt w scenie, kamera": "c63229cd12b8d30e",
    "stopa L": "6a5eec8d40028cfe",
    "stopa R": "33a2f761611679c2",
@@ -1919,8 +1919,8 @@
   },
   "heels": {
    "aktywacja mięśni (kolory)": "6a9aa5b4f15aed67",
-   "dłoń i palce L": "911a789dc52d3b7e",
-   "dłoń i palce R": "c4abb68dce65048e",
+   "dłoń i palce L": "40813631e3ad3b12",
+   "dłoń i palce R": "b8d61e316c8330e2",
    "głowa i szyja": "3c750f618aa76ea2",
    "miednica": "84d3fbd50876b076",
    "podudzie L": "afa996e6149051fd",
@@ -1929,7 +1929,7 @@
    "przedramię R": "381abf89d936046a",
    "ramię L": "d7f01e92fdaae25d",
    "ramię R": "a0fd94464ef34661",
-   "sprzęt trzymany / przy ciele": "71e39275d1a85cb6",
+   "sprzęt trzymany / przy ciele": "09eb92c557cbd0d6",
    "sprzęt w scenie, kamera": "c63229cd12b8d30e",
    "stopa L": "05a51d358e73b3a6",
    "stopa R": "b1ef2e458ee7ee56",
