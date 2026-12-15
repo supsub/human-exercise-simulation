@@ -825,7 +825,14 @@ const tests = {
     const today = new Date(), d = (n) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
     await setPlanFrom('px', isoOf(d(-20)));
     // wczoraj: wykonany trening z planu X
-    const cell = async (date) => { for (let i = 0; i < 2 && !$(`.cal-d[data-iso="${isoOf(date)}"]`); i++) $(date < today ? '.cal-prev' : '.cal-next').click(); return $(`.cal-d[data-iso="${isoOf(date)}"]`); };
+    // przewija kalendarz w stronę daty względem pokazanego miesiąca (nie dzisiejszego – po wcześniejszym kroku może być inny)
+    const cell = async (date) => {
+      for (let i = 0; i < 3 && !$(`.cal-d[data-iso="${isoOf(date)}"]`); i++) {
+        const mid = [...doc().querySelectorAll('.cal-d[data-iso]')].at(15)?.dataset.iso ?? isoOf(today);
+        $(isoOf(date) < mid ? '.cal-prev' : '.cal-next').click();
+      }
+      return $(`.cal-d[data-iso="${isoOf(date)}"]`);
+    };
     (await cell(d(-1))).click();
     await waitFor(() => /Trening X/.test($('.cal-detail')?.textContent ?? '') && $('.cal-start'), 'wczoraj: trening z planu X');
     $('.cal-start').click();
@@ -866,7 +873,14 @@ const tests = {
     $('#mobile-tabs [data-tab="calendar"]').click();
     const today = new Date(), d = (n) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
     await setPlanFrom('g1', isoOf(d(-20)));
-    const cell = async (date) => { for (let i = 0; i < 2 && !$(`.cal-d[data-iso="${isoOf(date)}"]`); i++) $(date < today ? '.cal-prev' : '.cal-next').click(); return $(`.cal-d[data-iso="${isoOf(date)}"]`); };
+    // przewija kalendarz w stronę daty względem pokazanego miesiąca (nie dzisiejszego – po wcześniejszym kroku może być inny)
+    const cell = async (date) => {
+      for (let i = 0; i < 3 && !$(`.cal-d[data-iso="${isoOf(date)}"]`); i++) {
+        const mid = [...doc().querySelectorAll('.cal-d[data-iso]')].at(15)?.dataset.iso ?? isoOf(today);
+        $(isoOf(date) < mid ? '.cal-prev' : '.cal-next').click();
+      }
+      return $(`.cal-d[data-iso="${isoOf(date)}"]`);
+    };
     // miniony poniedziałek (dzień z planu): jedno kliknięcie
     const back = ((today.getDay() + 6) % 7) || 7, mon = d(-back);
     (await cell(mon)).click();
