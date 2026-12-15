@@ -10,6 +10,7 @@ codziennie o 3:23 UTC (i na żądanie: Actions → „Kopia zapasowa bazy” →
 3. **Próba odtworzenia jak po awarii** (`verify.sh`): CI odszyfrowuje zaszyfrowany plik kluczem z sekretów, w pustym
    Postgresie stawia tabele kont i migracje z `supabase/migrations` (z wyzwalaczami, jak na produkcji), wczytuje dane
    skryptem `restore.sh` – tym samym, którego używa się po awarii – i porównuje liczby wierszy z manifestem kopii.
+   Jeśli ustawiony jest sekret `BACKUP_CHECK_EMAIL`, sprawdza też, że to konto wróciło z logowaniem, planem i historią.
    Kopia, która się nie odszyfrowuje lub nie wczytuje, nie jest zapisywana, a workflow kończy się błędem (GitHub wysyła maila).
 4. **Zapis** w prywatnym repo `supsub/human-exercise-simulation-backups`, w katalogach `RRRR/MM/`; na koniec CI pobiera
    plik z repo i sprawdza, że to bajt w bajt ten sprawdzony. Kopie są małe (kilkadziesiąt KB), więc trzymamy wszystkie.
@@ -37,7 +38,10 @@ a workflow włącza się jednym kliknięciem w zakładce Actions.
    Repository access: *Only select repositories* → `human-exercise-simulation-backups`;
    Permissions → Repository → **Contents: Read and write**. Sekret `BACKUP_REPO_TOKEN`.
    Token wygasa (najdłużej rok, jeśli nie wybierzesz „No expiration”) – wtedy workflow zgłosi błąd i trzeba go odnowić.
-5. Actions → „Kopia zapasowa bazy” → **Run workflow** i sprawdź, czy w repo z kopiami pojawił się plik.
+5. *(opcjonalnie)* **Konto kontrolne** – sekret `BACKUP_CHECK_EMAIL` z adresem konta, które po odtworzeniu musi mieć
+   logowanie, plan i historię treningów (z choć jedną zrobioną serią). Potwierdza, że wraca prawdziwe konto z produkcji.
+   W logach są tylko liczby, adres jest maskowany (repo jest publiczne).
+6. Actions → „Kopia zapasowa bazy” → **Run workflow** i sprawdź, czy w repo z kopiami pojawił się plik.
 
 ## Odtworzenie
 
