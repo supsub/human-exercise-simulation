@@ -131,6 +131,7 @@ export default {
   "Brak połączenia – zmiany są w telefonie, wyślą się później": "No connection – changes are kept on this device and will be sent later",
   "Przerwa techniczna – zmiany są w telefonie, wyślą się po przerwie": "Maintenance – changes are kept on this device and will be sent afterwards",
   "Przerwa techniczna": "Maintenance",
+  "Sesja wygasła – zaloguj się ponownie, żeby zobaczyć plany z konta.": "Your session has expired – sign in again to see your account's plans.",
   "Trwają prace przy bazie danych. Aplikacja wróci sama, gdy skończymy – nie trzeba odświeżać strony.": "We're working on the database. The app will come back by itself when we're done – no need to reload the page.",
   "Twoje plany i historia treningów są bezpieczne.": "Your plans and workout history are safe.",
   "Zaloguj się, żeby mieć plany na każdym urządzeniu": "Sign in to have your plans on every device",

@@ -1061,6 +1061,24 @@ const tests = {
     check(!srv.posts.some((d) => !d.plans?.length), 'na konto wysłano pusty stan – plany zostałyby skasowane');
     check(srv.row.data.plans.length === 1, 'plany na koncie zmienione przy wylogowaniu');
   },
+  async 'sesja wygasła przy starcie (np. po odtworzeniu bazy): plany konta nie zostają w trybie gościa, prośba o logowanie'() {
+    const srv = fakeServer(), base = srv.mock;
+    srv.mock = (url, opts, w) => url.includes('/auth/v1/token')   // serwer nie zna już sesji
+      ? Promise.resolve(new w.Response(JSON.stringify({ code: 400, error_code: 'refresh_token_not_found', msg: 'Invalid Refresh Token: Refresh Token Not Found' }), { status: 400, headers: { 'content-type': 'application/json' } }))
+      : base(url, opts, w);
+    const dirty = { ...ACCOUNT, workouts: [{ ...ACCOUNT.workouts[0], name: 'Niewysłana zmiana' }] };
+    await open(() => {
+      localStorage.setItem(AUTH, fakeSession(-60));   // token wygasł – przy starcie odświeżenie, którego serwer odmawia
+      localStorage.setItem('hes.sync.local', JSON.stringify({ uid: '00000000-0000-0000-0000-000000000001', at: 't1', sent: canon(ACCOUNT) }));
+      localStorage.setItem('hes.data.v2', JSON.stringify({ ...dirty, currentId: 'p1' }));
+    }, srv.mock);
+    await waitFor(() => !visible('#app-loading') && $('#auth-open').dataset.state === 'off', 'tryb gościa po nieważnej sesji');
+    await waitFor(() => visible('#auth-dialog') && /Sesja wygasła/.test($('#auth-msg').textContent), 'prośba o ponowne zalogowanie');
+    check(![...($('#plan-select')?.options ?? [])].some((o) => o.textContent === 'Plan z konta'), 'plany konta widoczne w trybie gościa');
+    check(!localStorage.getItem('hes.sync.local'), 'ślad synchronizacji konta został w przeglądarce');
+    check(JSON.parse(localStorage.getItem('hes.backup') ?? 'null')?.data?.workouts?.[0]?.name === 'Niewysłana zmiana', 'niewysłane zmiany nie trafiły do kopii hes.backup');
+    check(!srv.posts.length, 'coś wysłano na konto bez sesji');
+  },
   async 'przerwa techniczna: ekran na całą stronę, nic nie idzie na konto, po przerwie ekran znika i zmiany trafiają na konto'() {
     const srv = fakeServer(); srv.maintenance = true;
     await open(() => {
