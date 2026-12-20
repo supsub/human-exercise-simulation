@@ -1,0 +1,61 @@
+# JEDNORAZOWE dokończenie odtworzenia po ćwiczeniu awarii 20.12.2026 (przebieg 50641342887 przerwany: w pauzie
+# powstało nowe, puste konto, więc restore.sh odmówił). Uruchamia się pushem na tę gałąź (zgoda właściciela w czacie).
+# Usuwa tylko konta założone po awarii (15:07:18 UTC), i tylko gdy user_data jest puste; potem restore.sh z kopii,
+# zdjęcie blokady zapisu i przerwy technicznej, sprawdzenia. Gałąź do usunięcia po użyciu.
+name: Odtworzenie po ćwiczeniu 2026-12-20
+on:
+  push:
+    branches: [claude/odtworzenie-20261220]
+concurrency:
+  group: cwiczenie-awarii
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  odtworzenie:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLIK: 2026/12/backup-2026-12-20T1505Z.tar.age
+      AWARIA: '2026-12-20 15:07:18+00'
+    steps:
+      - name: Klucz
+        env:
+          KEY: ${{ secrets.BACKUP_AGE_KEY }}
+        run: (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/age-key.txt")
+      - uses: actions/checkout@v7
+      - name: Narzędzia (psql 17, age 1.4)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+          GOBIN="$RUNNER_TEMP/bin" go install filippo.io/age/cmd/age@v1.4.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ github.repository }}-backups
+          token: ${{ secrets.BACKUP_REPO_TOKEN }}
+          path: store
+          sparse-checkout: ${{ env.PLIK }}
+          sparse-checkout-cone-mode: false
+      - name: Odtworzenie
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CHECK_EMAIL: ${{ secrets.BACKUP_CHECK_EMAIL }}
+        run: |
+          set -euo pipefail
+          q() { psql "$DB_URL" -XqtA -v ON_ERROR_STOP=1 -c "$1"; }
+          echo "stan: konta $(q "select count(*) from auth.users"), po awarii $(q "select count(*) from auth.users where created_at > '$AWARIA'"), user_data $(q "select count(*) from public.user_data"), przerwa $(q "select maintenance from public.app_status")"
+          [[ $(q "select count(*) from public.user_data") == 0 ]] || { echo "✘ user_data nie jest puste – nic nie usuwam"; exit 1; }
+          [[ $(q "select count(*) from auth.users where created_at <= '$AWARIA'") == 0 ]] || { echo "✘ są konta sprzed awarii – nic nie usuwam"; exit 1; }
+          psql "$DB_URL" -Xq -1 -v ON_ERROR_STOP=1 -c "delete from auth.users where created_at > '$AWARIA'"
+          echo "✔ usunięte konta założone w trakcie przerwy"
+          tools/backup/restore.sh "$RUNNER_TEMP/age-key.txt" "store/$PLIK" "$DB_URL" --yes
+          q "grant insert, update, delete on table public.user_data to authenticated" >/dev/null
+          q "update public.app_status set maintenance = false, updated_at = now() where id = 1" >/dev/null
+          echo "✔ blokada zapisu i przerwa techniczna zdjęte"
+          [[ $CHECK_EMAIL ]] && tools/backup/check-account.sh "$DB_URL"
+          echo "polityki: $(q "select count(*) from pg_policies where tablename = 'user_data'"), wyzwalacze: $(q "select count(*) from pg_trigger where tgrelid = 'public.user_data'::regclass and not tgisinternal"), realtime: $(q "select count(*) from pg_publication_tables where tablename = 'user_data'")"
+      - name: Sprzątanie klucza
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-key.txt"
