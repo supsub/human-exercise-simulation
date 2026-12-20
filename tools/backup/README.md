@@ -80,8 +80,9 @@ z kopiami i uruchamia [`drill.sh`](drill.sh):
 2. **proba** – usunięcie kont i tabeli `user_data`, migracje, wczytanie kopii i porównanie danych i reguł w jednej
    transakcji zakończonej `ROLLBACK`. Sprawdza, czy rola z `SUPABASE_DB_URL` ma potrzebne uprawnienia. Produkcja bez zmian.
 3. **awaria** (trzeba wpisać `USUŃ PRODUKCJĘ`) – naprawdę:
-   - **przerwa techniczna**: flaga w `public.app_status` – otwarta aplikacja od razu pokazuje pasek „Przerwa techniczna”
-     i nie wysyła zmian na konto (czekają w telefonie, wyślą się po przerwie);
+   - **przerwa techniczna**: flaga w `public.app_status` – otwartą aplikację od razu zasłania ekran „Przerwa techniczna”
+     (nic się nie klika ani nie loguje), a baza nie pozwala założyć konta (wyzwalacz `signup_guard` na `auth.users`;
+     bez niego logowanie w przerwie zakłada nowe, puste konto i odtworzenie odmawia wczytania kopii);
    - blokada zapisu z aplikacji (`revoke insert, update, delete … from authenticated`) – otwarta aplikacja pokaże
      „Brak połączenia” i wyśle zmiany później, zamiast zapisać swoje dane do pustej bazy;
    - `drop table public.user_data; delete from auth.users;` (konta zabierają kaskadowo logowania i sesje);

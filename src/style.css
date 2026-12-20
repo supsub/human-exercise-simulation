@@ -547,10 +547,14 @@ body.no-plan .calendar-view, body.no-plan .left-switch { display: none !importan
 .auth-who { font-weight: 600; word-break: break-all; }
 .auth-status { font-size: 13px; color: var(--muted); }
 .auth-status.ok { color: #4cd28a; } .auth-status.err { color: #f06a5a; } .auth-status.pause { color: #f0c04a; }
-/* przerwa techniczna: pasek pod górnym menu (src/sync.js) */
-.maintenance-bar { position: fixed; top: var(--nav); left: 0; right: 0; z-index: 40; padding: 7px 16px; font-size: 13px; line-height: 1.35;
-  background: #3a2f10; color: #ffe3a3; border-bottom: 1px solid #f0c04a; text-align: center; }
-.maintenance-bar b { margin-right: 6px; color: #f0c04a; }
+/* przerwa techniczna: ekran na całą stronę, nad wszystkim (src/sync.js) */
+.maintenance { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 24px;
+  background: rgba(11, 15, 22, 0.96); backdrop-filter: blur(6px); }
+.maintenance-box { max-width: 420px; text-align: center; background: var(--panel); border: 1px solid #f0c04a; border-radius: 16px; padding: 28px 24px; }
+.maintenance-icon { font-size: 40px; line-height: 1; margin-bottom: 10px; }
+.maintenance-box h2 { margin: 0 0 10px; font-size: 22px; color: #f0c04a; }
+.maintenance-box p { margin: 0 0 8px; line-height: 1.45; }
+.maintenance-note { color: var(--muted); font-size: 13px; }
 @media (max-width: 760px) {
   .auth-open { padding: 4px 11px; }
 }

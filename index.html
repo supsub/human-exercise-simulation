@@ -41,10 +41,14 @@
     <button id="auth-open" class="auth-open" data-state="off"><span class="lbl" data-i18n="Zaloguj się">Zaloguj się</span></button>
     <button id="settings-open" class="settings-open icon" title="Ustawienia" data-i18n-title="Ustawienia">⚙</button>
   </nav>
-  <!-- przerwa techniczna (tabela app_status, src/sync.js) -->
-  <div id="maintenance" class="maintenance-bar" role="status" hidden>
-    <b data-i18n="Przerwa techniczna">Przerwa techniczna</b>
-    <span data-i18n="Możesz dalej korzystać z aplikacji – zmiany zapisują się w telefonie i trafią na konto po przerwie.">Możesz dalej korzystać z aplikacji – zmiany zapisują się w telefonie i trafią na konto po przerwie.</span>
+  <!-- przerwa techniczna (tabela app_status, src/sync.js): zasłania całą stronę – w przerwie nic się nie klika ani nie loguje -->
+  <div id="maintenance" class="maintenance" role="alertdialog" aria-modal="true" aria-labelledby="maintenance-title" hidden>
+    <div class="maintenance-box">
+      <div class="maintenance-icon" aria-hidden="true">🛠</div>
+      <h2 id="maintenance-title" data-i18n="Przerwa techniczna">Przerwa techniczna</h2>
+      <p data-i18n="Trwają prace przy bazie danych. Aplikacja wróci sama, gdy skończymy – nie trzeba odświeżać strony.">Trwają prace przy bazie danych. Aplikacja wróci sama, gdy skończymy – nie trzeba odświeżać strony.</p>
+      <p class="maintenance-note" data-i18n="Twoje plany i historia treningów są bezpieczne.">Twoje plany i historia treningów są bezpieczne.</p>
+    </div>
   </div>
 
   <!-- telefon: zakładki pod modelem (na komputerze ukryte – oba panele widać naraz) -->
