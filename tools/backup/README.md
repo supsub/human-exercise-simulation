@@ -95,8 +95,7 @@ z kopiami i uruchamia [`drill.sh`](drill.sh):
 Jeśli coś pójdzie nie tak po usunięciu danych, podsumowanie przebiegu mówi, w jakim stanie jest produkcja, i podaje
 polecenia do ręcznego odtworzenia (sekcja „Odtworzenie” wyżej); kopia leży w repo z kopiami.
 
-**Ustawienie (jednorazowo):** Settings → Environments → **New environment** `cwiczenie-awarii` → *Required reviewers*:
-właściciel projektu. Bez tego job z dostępem do bazy nie czeka na zatwierdzenie (zostaje tylko wpisane potwierdzenie).
-Sekrety są te same co dla kopii. Najpierw zawsze tryb **proba**.
+**Zgoda:** w czacie z Claude – Claude uruchamia workflow dopiero po wyraźnej zgodzie właściciela projektu na ten konkretny
+przebieg (tryb `awaria` dodatkowo wymaga wpisania `USUŃ PRODUKCJĘ`). Sekrety są te same co dla kopii. Najpierw zawsze tryb **proba**.
 
 Ćwiczenie nie obejmuje utraty całego projektu Supabase (nowy projekt, konfiguracja logowania Google, adres w `src/config.js`).

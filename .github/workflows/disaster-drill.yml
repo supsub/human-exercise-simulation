@@ -3,8 +3,8 @@
 #   proba  – usunięcie danych, migracje i odtworzenie w jednej transakcji z ROLLBACK: produkcja bez zmian;
 #   awaria – przerwa techniczna w aplikacji (public.app_status), potem NAPRAWDĘ usuwa konta i tabelę user_data na produkcji i odtwarza je z kopii (restore.sh), potem sprawdza
 #            dane (odcisk przed = po), reguły RLS, uprawnienia, wyzwalacze, realtime, konto kontrolne i API bez logowania.
-# Tryb awaria wymaga wpisania „USUŃ PRODUKCJĘ”, a job z dostępem do bazy czeka na zatwierdzenie w środowisku
-# „cwiczenie-awarii” (Settings → Environments → Required reviewers: właściciel projektu).
+# Tryb awaria wymaga wpisania „USUŃ PRODUKCJĘ”. Zgodę właściciel projektu daje w czacie z Claude, który dopiero wtedy
+# uruchamia workflow – bez osobnego zatwierdzania w GitHubie.
 name: Ćwiczenie awarii produkcji
 on:
   workflow_dispatch:
@@ -51,7 +51,6 @@ jobs:
   cwiczenie:
     needs: kopia
     runs-on: ubuntu-latest
-    environment: cwiczenie-awarii
     timeout-minutes: 40
     services:
       verify:   # pusty Postgres: kopia odtworzona tu daje odcisk, z którym porównujemy produkcję

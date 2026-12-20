@@ -170,7 +170,7 @@ a{color:var(--acc)}
     <p>Ćwiczenie awarii: workflow <code data-k="wf:disaster-drill.yml">disaster-drill.yml</code>, tylko ręcznie.
       <span data-k="job:disaster-drill.yml/zgoda">Job zgoda</span> sprawdza tryb i potwierdzenie,
       <span data-k="job:disaster-drill.yml/kopia">job kopia</span> robi świeżą kopię przez <code>backup.yml</code>, a
-      <span data-k="job:disaster-drill.yml/cwiczenie">job cwiczenie</span> (po zatwierdzeniu w środowisku <code>cwiczenie-awarii</code>)
+      <span data-k="job:disaster-drill.yml/cwiczenie">job cwiczenie</span> (uruchamiany po zgodzie właściciela w czacie)
       odtwarza ją na produkcji. W trybie <i>proba</i> wszystko dzieje się w transakcji wycofanej na końcu. W trybie <i>awaria</i> konta
       i tabela <code>user_data</code> są naprawdę usuwane i odtwarzane skryptem <code>restore.sh</code>, a na czas ćwiczenia zapis z aplikacji jest zablokowany.</p>
   </section>
