@@ -152,6 +152,8 @@ a{color:var(--acc)}
       <li><b>RLS w Postgresie</b>: odczyt, zapis i usunięcie działają tylko na wierszu, gdzie <code>user_id = auth.uid()</code>. Niezalogowani (rola anon) nie mają dostępu do tabeli.</li>
       <li><b>Na żywo</b>: zmiany przychodzą przez WebSocket (WSS), z tymi samymi regułami RLS.</li>
       <li><b>Strażnik formatu</b> w bazie nie pozwoli starszej wersji aplikacji nadpisać danych zapisanych przez nowszą.</li>
+      <li><b>Przerwa techniczna</b>: flaga w tabeli <code data-k="table:public.app_status">app_status</code> (czytają wszyscy, zmienia tylko właściciel bazy).
+        Aplikacja pokazuje wtedy baner i nic nie wysyła na konto – zmiany czekają w telefonie. Włącza ją ćwiczenie awarii.</li>
     </ol>
     <p class="note">Klucz publishable jest w kodzie celowo – sam nic nie otwiera. Klucze z pełnym dostępem (service_role) ani hasło bazy nigdy nie trafiają do przeglądarki ani do repo.</p>
   </section>
@@ -165,6 +167,12 @@ a{color:var(--acc)}
       <li>zapisuje plik w prywatnym repo i sprawdza, że to bajt w bajt sprawdzona kopia.</li>
     </ol>
     <p class="note">Nieudany krok = brak zapisu i mail od GitHuba. Odtwarzanie: <code>tools/backup/README.md</code>.</p>
+    <p>Ćwiczenie awarii: workflow <code data-k="wf:disaster-drill.yml">disaster-drill.yml</code>, tylko ręcznie.
+      <span data-k="job:disaster-drill.yml/zgoda">Job zgoda</span> sprawdza tryb i potwierdzenie,
+      <span data-k="job:disaster-drill.yml/kopia">job kopia</span> robi świeżą kopię przez <code>backup.yml</code>, a
+      <span data-k="job:disaster-drill.yml/cwiczenie">job cwiczenie</span> (po zatwierdzeniu w środowisku <code>cwiczenie-awarii</code>)
+      odtwarza ją na produkcji. W trybie <i>proba</i> wszystko dzieje się w transakcji wycofanej na końcu. W trybie <i>awaria</i> konta
+      i tabela <code>user_data</code> są naprawdę usuwane i odtwarzane skryptem <code>restore.sh</code>, a na czas ćwiczenia zapis z aplikacji jest zablokowany.</p>
   </section>
 </div></section>
 

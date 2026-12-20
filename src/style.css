@@ -525,6 +525,7 @@ body.no-plan .calendar-view, body.no-plan .left-switch { display: none !importan
 .auth-open[data-state="ok"]::after { display: block; background: #4cd28a; }
 .auth-open[data-state="wait"]::after, .auth-open[data-state="sync"]::after { display: block; background: #f0c04a; }
 .auth-open[data-state="err"]::after { display: block; background: #f06a5a; }
+.auth-open[data-state="pause"]::after { display: block; background: #f0c04a; }
 .auth-open.dev-db { outline: 2px dashed #f0c04a; outline-offset: 1px; }   /* lokalna baza testowa */
 .auth-dialog { top: calc(var(--nav) + 8px); right: 12px; width: min(330px, calc(100vw - 24px)); padding: 12px 14px; z-index: 60;
   display: flex; flex-direction: column; gap: 9px; }
@@ -545,7 +546,11 @@ body.no-plan .calendar-view, body.no-plan .left-switch { display: none !importan
 .auth-mail input { flex: 1; min-width: 0; }
 .auth-who { font-weight: 600; word-break: break-all; }
 .auth-status { font-size: 13px; color: var(--muted); }
-.auth-status.ok { color: #4cd28a; } .auth-status.err { color: #f06a5a; }
+.auth-status.ok { color: #4cd28a; } .auth-status.err { color: #f06a5a; } .auth-status.pause { color: #f0c04a; }
+/* przerwa techniczna: pasek pod górnym menu (src/sync.js) */
+.maintenance-bar { position: fixed; top: var(--nav); left: 0; right: 0; z-index: 40; padding: 7px 16px; font-size: 13px; line-height: 1.35;
+  background: #3a2f10; color: #ffe3a3; border-bottom: 1px solid #f0c04a; text-align: center; }
+.maintenance-bar b { margin-right: 6px; color: #f0c04a; }
 @media (max-width: 760px) {
   .auth-open { padding: 4px 11px; }
 }

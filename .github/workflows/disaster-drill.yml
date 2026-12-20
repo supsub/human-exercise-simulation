@@ -1,0 +1,97 @@
+# Ćwiczenie awarii produkcji – tylko ręcznie (Actions → „Ćwiczenie awarii produkcji” → Run workflow); opis i ustawienie:
+# tools/backup/README.md, „Ćwiczenie awarii”. Świeża kopia (backup.yml) → kopia pobrana z repo z kopiami → tools/backup/drill.sh:
+#   proba  – usunięcie danych, migracje i odtworzenie w jednej transakcji z ROLLBACK: produkcja bez zmian;
+#   awaria – przerwa techniczna w aplikacji (public.app_status), potem NAPRAWDĘ usuwa konta i tabelę user_data na produkcji i odtwarza je z kopii (restore.sh), potem sprawdza
+#            dane (odcisk przed = po), reguły RLS, uprawnienia, wyzwalacze, realtime, konto kontrolne i API bez logowania.
+# Tryb awaria wymaga wpisania „USUŃ PRODUKCJĘ”, a job z dostępem do bazy czeka na zatwierdzenie w środowisku
+# „cwiczenie-awarii” (Settings → Environments → Required reviewers: właściciel projektu).
+name: Ćwiczenie awarii produkcji
+on:
+  workflow_dispatch:
+    inputs:
+      tryb:
+        description: 'proba – bez zmian na produkcji (ROLLBACK); awaria – naprawdę usuwa dane produkcji i odtwarza je z kopii'
+        type: choice
+        options: [proba, awaria]
+        default: proba
+      pauza:
+        description: 'Tylko dla trybu awaria: minuty przerwy po usunięciu danych, przed odtworzeniem (na obejrzenie aplikacji)'
+        type: choice
+        options: ['0', '3', '5', '10', '15']
+        default: '0'
+      potwierdzenie:
+        description: 'Tylko dla trybu awaria: wpisz USUŃ PRODUKCJĘ'
+        required: false
+        default: ''
+concurrency:
+  group: cwiczenie-awarii
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  # zanim powstanie kopia i ktokolwiek zatwierdzi: zły tryb lub brak potwierdzenia = koniec
+  zgoda:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Potwierdzenie
+        env:
+          TRYB: ${{ inputs.tryb }}
+          POTW: ${{ inputs.potwierdzenie }}
+        run: |
+          [[ $TRYB == proba || ( $TRYB == awaria && $POTW == 'USUŃ PRODUKCJĘ' ) ]] || { echo "::error::Tryb awaria wymaga wpisania: USUŃ PRODUKCJĘ"; exit 1; }
+          echo "Tryb: $TRYB" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # świeża kopia tą samą drogą co co noc: zrzut, szyfrowanie, próba odtworzenia, zapis w repo z kopiami
+  kopia:
+    needs: zgoda
+    uses: ./.github/workflows/backup.yml
+    secrets: inherit
+
+  cwiczenie:
+    needs: kopia
+    runs-on: ubuntu-latest
+    environment: cwiczenie-awarii
+    timeout-minutes: 40
+    services:
+      verify:   # pusty Postgres: kopia odtworzona tu daje odcisk, z którym porównujemy produkcję
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: verify
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - name: Klucz
+        env:
+          KEY: ${{ secrets.BACKUP_AGE_KEY }}
+        run: (umask 077; printf '%s\n' "$KEY" > "$RUNNER_TEMP/age-key.txt")
+      - uses: actions/checkout@v7
+      - name: Narzędzia (psql 17, age 1.4)
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y >/dev/null
+          sudo apt-get install -y -qq postgresql-client-17 >/dev/null
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+          GOBIN="$RUNNER_TEMP/bin" go install filippo.io/age/cmd/age@v1.4.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - uses: actions/checkout@v7   # kopia z repo z kopiami – odtwarzamy dokładnie to, co tam leży
+        with:
+          repository: ${{ github.repository }}-backups
+          token: ${{ secrets.BACKUP_REPO_TOKEN }}
+          path: store
+          sparse-checkout: ${{ needs.kopia.outputs.plik }}
+          sparse-checkout-cone-mode: false
+      - name: Ćwiczenie (${{ inputs.tryb }})
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          CHECK_EMAIL: ${{ secrets.BACKUP_CHECK_EMAIL }}
+          CONFIRM: ${{ inputs.potwierdzenie }}
+          PLIK: store/${{ needs.kopia.outputs.plik }}
+          TRYB: ${{ inputs.tryb }}
+          PAUSE_MIN: ${{ inputs.pauza }}
+        run: |
+          # adres i klucz publishable produkcji z aplikacji – sprawdzenie, że bez logowania API nie zwraca danych
+          export API_URL=$(sed -nE "s/^const PROD = .*url: '([^']+)'.*/\1/p" src/config.js) API_KEY=$(sed -nE "s/^const PROD = .*key: '([^']+)'.*/\1/p" src/config.js)
+          tools/backup/drill.sh "$TRYB" "$RUNNER_TEMP/age-key.txt" "$PLIK" postgres://postgres:verify@localhost:5432/postgres
+      - name: Sprzątanie klucza
+        if: always()
+        run: rm -f "$RUNNER_TEMP/age-key.txt"
