@@ -1,7 +1,7 @@
 # Ćwiczenie awarii produkcji – tylko ręcznie (Actions → „Ćwiczenie awarii produkcji” → Run workflow); opis i ustawienie:
 # tools/backup/README.md, „Ćwiczenie awarii”. Świeża kopia (backup.yml) → kopia pobrana z repo z kopiami → tools/backup/drill.sh:
 #   proba  – usunięcie danych, migracje i odtworzenie w jednej transakcji z ROLLBACK: produkcja bez zmian;
-#   awaria – NAPRAWDĘ usuwa konta i tabelę user_data na produkcji i odtwarza je z kopii (restore.sh), potem sprawdza
+#   awaria – przerwa techniczna w aplikacji (public.app_status), potem NAPRAWDĘ usuwa konta i tabelę user_data na produkcji i odtwarza je z kopii (restore.sh), potem sprawdza
 #            dane (odcisk przed = po), reguły RLS, uprawnienia, wyzwalacze, realtime, konto kontrolne i API bez logowania.
 # Tryb awaria wymaga wpisania „USUŃ PRODUKCJĘ”, a job z dostępem do bazy czeka na zatwierdzenie w środowisku
 # „cwiczenie-awarii” (Settings → Environments → Required reviewers: właściciel projektu).
@@ -14,6 +14,11 @@ on:
         type: choice
         options: [proba, awaria]
         default: proba
+      pauza:
+        description: 'Tylko dla trybu awaria: minuty przerwy po usunięciu danych, przed odtworzeniem (na obejrzenie aplikacji)'
+        type: choice
+        options: ['0', '3', '5', '10', '15']
+        default: '0'
       potwierdzenie:
         description: 'Tylko dla trybu awaria: wpisz USUŃ PRODUKCJĘ'
         required: false
@@ -47,7 +52,7 @@ jobs:
     needs: kopia
     runs-on: ubuntu-latest
     environment: cwiczenie-awarii
-    timeout-minutes: 20
+    timeout-minutes: 40
     services:
       verify:   # pusty Postgres: kopia odtworzona tu daje odcisk, z którym porównujemy produkcję
         image: postgres:17
@@ -82,6 +87,7 @@ jobs:
           CONFIRM: ${{ inputs.potwierdzenie }}
           PLIK: store/${{ needs.kopia.outputs.plik }}
           TRYB: ${{ inputs.tryb }}
+          PAUSE_MIN: ${{ inputs.pauza }}
         run: |
           # adres i klucz publishable produkcji z aplikacji – sprawdzenie, że bez logowania API nie zwraca danych
           export API_URL=$(sed -nE "s/^const PROD = .*url: '([^']+)'.*/\1/p" src/config.js) API_KEY=$(sed -nE "s/^const PROD = .*key: '([^']+)'.*/\1/p" src/config.js)

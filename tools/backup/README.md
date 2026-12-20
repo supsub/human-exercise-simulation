@@ -80,13 +80,16 @@ z kopiami i uruchamia [`drill.sh`](drill.sh):
 2. **proba** – usunięcie kont i tabeli `user_data`, migracje, wczytanie kopii i porównanie danych i reguł w jednej
    transakcji zakończonej `ROLLBACK`. Sprawdza, czy rola z `SUPABASE_DB_URL` ma potrzebne uprawnienia. Produkcja bez zmian.
 3. **awaria** (trzeba wpisać `USUŃ PRODUKCJĘ`) – naprawdę:
+   - **przerwa techniczna**: flaga w `public.app_status` – otwarta aplikacja od razu pokazuje pasek „Przerwa techniczna”
+     i nie wysyła zmian na konto (czekają w telefonie, wyślą się po przerwie);
    - blokada zapisu z aplikacji (`revoke insert, update, delete … from authenticated`) – otwarta aplikacja pokaże
      „Brak połączenia” i wyśle zmiany później, zamiast zapisać swoje dane do pustej bazy;
    - `drop table public.user_data; delete from auth.users;` (konta zabierają kaskadowo logowania i sesje);
+   - *(opcjonalnie)* **pauza** 3–15 min przed odtworzeniem – żeby obejrzeć aplikację w trakcie przerwy;
    - odtworzenie jak po awarii: migracje z `supabase/migrations`, potem `restore.sh … --yes`;
    - sprawdzenie: odcisk danych przed = po, reguły RLS, uprawnienia, wyzwalacze i realtime jak przed awarią, każde
      konto widzi tylko swój wiersz, konto kontrolne (`BACKUP_CHECK_EMAIL`) ma plan i historię, API z kluczem
-     publishable bez logowania nie zwraca danych; zdjęcie blokady i czas od awarii do odtworzenia w podsumowaniu.
+     publishable bez logowania nie zwraca danych; zdjęcie blokady i przerwy, czas od awarii do odtworzenia w podsumowaniu.
    - Potem zaloguj się w aplikacji od nowa (sesji nie ma w kopii) i sprawdź plany i historię.
 
 Jeśli coś pójdzie nie tak po usunięciu danych, podsumowanie przebiegu mówi, w jakim stanie jest produkcja, i podaje

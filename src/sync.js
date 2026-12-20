@@ -147,6 +147,7 @@ async function offerGuest(local) {
 
 async function pull() {
   if (!user || leaving) return;
+  if (paused) return setState('pause');   // przerwa techniczna: nic nie pobieramy ani nie wysyłamy
   if (busy) { again = true; return; }   // trwa inna wymiana – sprawdzimy ponownie zaraz po niej
   busy = true; setState('sync');
   let send = false;
@@ -176,7 +177,7 @@ async function pull() {
     }
     if (!send) setState('ok');
   } catch (e) {
-    console.warn('sync pull', e); setState('err');
+    console.warn('sync pull', e); setState('err'); checkStatus();   // może właśnie zaczęła się przerwa techniczna
   } finally { done(); }
   if (send) await push(true);
 }
@@ -184,6 +185,7 @@ async function pull() {
 async function push(now = false) {
   if (!user || leaving) return;
   clearTimeout(timer);
+  if (paused) return setState('pause');   // zmiany zostają w telefonie; wyślą się po przerwie (pull po jej końcu)
   if (!now) { setState('wait'); timer = setTimeout(() => push(true), 1500); return; }
   if (busy) { timer = setTimeout(() => push(true), 800); return; }
   const body = payload();
@@ -207,7 +209,7 @@ async function push(now = false) {
     else if (error) throw error;
     else { setMeta({ uid: user.id, at: rows[0].updated_at, sent: body }); setState('ok'); }
   } catch (e) {
-    console.warn('sync push', e); setState('err');
+    console.warn('sync push', e); setState('err'); checkStatus();
   } finally { done(); }
   if (conflict && conflicts++ < 3) { console.warn('sync: konto zmieniło się w międzyczasie – pobieram i scalam'); await pull(); }
   else if (conflict) setState('err');
@@ -215,10 +217,11 @@ async function push(now = false) {
 }
 
 // --- interfejs ---
-const LABEL = { off: '', ok: t('Zapisane na koncie'), wait: t('Zapisuję…'), sync: t('Synchronizuję…'), err: t('Brak połączenia – zmiany są w telefonie, wyślą się później') };
+const LABEL = { off: '', ok: t('Zapisane na koncie'), wait: t('Zapisuję…'), sync: t('Synchronizuję…'), err: t('Brak połączenia – zmiany są w telefonie, wyślą się później'),
+  pause: t('Przerwa techniczna – zmiany są w telefonie, wyślą się po przerwie') };
 function setState(s) {
   state = s;
-  if (s === 'ok' || s === 'err') ready();   // pierwsza wymiana z kontem zakończona
+  if (s === 'ok' || s === 'err' || s === 'pause') ready();   // pierwsza wymiana z kontem zakończona
   ui.btn.dataset.state = user ? s : 'off';
   ui.btn.title = user ? `${user.email} – ${LABEL[s]}` : t('Zaloguj się, żeby mieć plany na każdym urządzeniu');
   ui.status.textContent = LABEL[s];
@@ -305,8 +308,31 @@ function listen() {
     .on('postgres_changes', { event: '*', schema: 'public', table: 'user_data', filter: `user_id=eq.${user.id}` }, (ev) => {
       if (ev.new?.updated_at && ev.new.updated_at !== meta().at) pull();
     })
-    .subscribe((status) => { if (status === 'SUBSCRIBED') pull(); });   // po (ponownym) połączeniu nadrabiamy zmiany
+    // przerwa techniczna włączona / wyłączona – od razu
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'app_status' }, (ev) => setPaused(!!ev.new?.maintenance))
+    .subscribe((status) => { if (status === 'SUBSCRIBED') { checkStatus(); pull(); } });   // po (ponownym) połączeniu nadrabiamy zmiany
 }
+
+// Przerwa techniczna (np. ćwiczenie awarii bazy, tools/backup/drill.sh): flaga w tabeli app_status, czytelna dla wszystkich.
+// W przerwie baner na górze, a zmiany nie idą na konto – czekają w telefonie i wysyłają się po przerwie.
+// Sprawdzamy przy starcie, powrocie do karty, błędzie wymiany z kontem, na żywo (Realtime) i co 20 s w trakcie przerwy.
+let paused = false, pauseTimer = null;
+async function checkStatus() {
+  try {
+    const { data, error } = await sb.from('app_status').select('maintenance').eq('id', 1).maybeSingle();
+    if (!error) setPaused(!!data?.maintenance);
+  } catch { /* bez sieci – sprawdzimy później */ }
+}
+function setPaused(on) {
+  if (on === paused) return;
+  paused = on;
+  $('maintenance').hidden = !on;
+  document.body.classList.toggle('maintenance', on);
+  clearInterval(pauseTimer);
+  if (on) { clearTimeout(timer); pauseTimer = setInterval(checkStatus, 20000); if (user) setState('pause'); }
+  else if (user) pull();   // koniec przerwy: pobieramy konto i wysyłamy zmiany zrobione w trakcie
+}
+checkStatus();
 
 sb.auth.onAuthStateChange((event, session) => {
   const was = user?.id;
@@ -355,6 +381,6 @@ addEventListener('storage', (e) => {
 });
 addEventListener('online', () => pull());
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') { checkVersion(); pull(); } else if (state === 'wait') push(true);
+  if (document.visibilityState === 'visible') { checkVersion(); checkStatus(); pull(); } else if (state === 'wait') push(true);
 });
 if (DB.name !== 'prod') { ui.btn.classList.add('dev-db'); ui.mailForm.hidden = false; }

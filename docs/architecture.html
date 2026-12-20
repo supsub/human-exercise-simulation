@@ -152,6 +152,8 @@ a{color:var(--acc)}
       <li><b>RLS w Postgresie</b>: odczyt, zapis i usunięcie działają tylko na wierszu, gdzie <code>user_id = auth.uid()</code>. Niezalogowani (rola anon) nie mają dostępu do tabeli.</li>
       <li><b>Na żywo</b>: zmiany przychodzą przez WebSocket (WSS), z tymi samymi regułami RLS.</li>
       <li><b>Strażnik formatu</b> w bazie nie pozwoli starszej wersji aplikacji nadpisać danych zapisanych przez nowszą.</li>
+      <li><b>Przerwa techniczna</b>: flaga w tabeli <code data-k="table:public.app_status">app_status</code> (czytają wszyscy, zmienia tylko właściciel bazy).
+        Aplikacja pokazuje wtedy baner i nic nie wysyła na konto – zmiany czekają w telefonie. Włącza ją ćwiczenie awarii.</li>
     </ol>
     <p class="note">Klucz publishable jest w kodzie celowo – sam nic nie otwiera. Klucze z pełnym dostępem (service_role) ani hasło bazy nigdy nie trafiają do przeglądarki ani do repo.</p>
   </section>

@@ -5,11 +5,12 @@
 #   CONFIRM      – dla trybu awaria musi być dokładnie „USUŃ PRODUKCJĘ”
 #   CHECK_EMAIL  – (opcjonalnie) konto kontrolne, które po odtworzeniu musi mieć logowanie, plan i historię
 #   API_URL, API_KEY – (opcjonalnie) adres Supabase i klucz publishable: sprawdzenie, że bez logowania nic nie widać
+#   PAUSE_MIN    – (awaria, opcjonalnie) ile minut czekać po awarii przed odtworzeniem – na obejrzenie aplikacji w przerwie
 #
 # proba  – zniszczenie i odtworzenie w JEDNEJ transakcji zakończonej ROLLBACK: sprawdza uprawnienia na produkcji
 #          (usunięcie kont, usunięcie tabeli, migracje, wczytanie danych) i zgodność danych; produkcja zostaje bez zmian.
-# awaria – naprawdę: blokada zapisu z aplikacji → usunięcie kont i tabeli user_data → migracje z supabase/migrations →
-#          restore.sh (to samo, co po prawdziwej awarii) → porównanie z produkcją sprzed awarii → zdjęcie blokady.
+# awaria – naprawdę: przerwa techniczna w aplikacji (app_status) i blokada zapisu → usunięcie kont i tabeli user_data → migracje z supabase/migrations →
+#          restore.sh (to samo, co po prawdziwej awarii) → porównanie z produkcją sprzed awarii → zdjęcie blokady i przerwy.
 # Kopia musi być dokładnie tym, co jest na produkcji (odcisk danych) – inaczej nic nie jest niszczone.
 set -euo pipefail
 [[ $# -eq 4 ]] || { sed -n 2,7p "$0"; exit 2; }
@@ -38,6 +39,7 @@ FP_SCHEMA="select string_agg(x, ' ' order by x) from (
   union all select 'realtime:' || count(*) from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'user_data') f"
 LOCK="revoke insert, update, delete on table public.user_data from authenticated"
 UNLOCK="grant insert, update, delete on table public.user_data to authenticated"
+maint() { q "$DB_URL" "update public.app_status set maintenance = $1, updated_at = now() where id = 1" >/dev/null; }   # baner w aplikacji
 DESTROY="drop table public.user_data; delete from auth.users;"   # konta kaskadowo zabierają logowania i sesje
 counts() { sed -E 's/:[0-9a-f-]+( |$)/\1/g; s/ /, /g' <<<"$1"; }   # do logów tylko liczby wierszy
 
@@ -48,12 +50,12 @@ finish() {
   ((code == 0)) && return
   case $stage in
     start) say "⚠ Przerwane – produkcja nienaruszona (próba działa w transakcji wycofywanej przy błędzie)." ;;
-    locked) q "$DB_URL" "$UNLOCK" >/dev/null && say "⚠ Przerwane przed awarią – produkcja nienaruszona, blokada zapisu zdjęta." ;;
+    locked) q "$DB_URL" "$UNLOCK" >/dev/null && maint false && say "⚠ Przerwane przed awarią – produkcja nienaruszona, blokada zapisu i przerwa techniczna zdjęte." ;;
     destroyed) say "🚨 PRODUKCJA BEZ DANYCH (awaria wykonana, odtworzenie nieudane). Zapis z aplikacji nadal zablokowany.
 Odtwórz ręcznie (tools/backup/README.md): migracje, jeśli brak tabeli user_data, potem
   tools/backup/restore.sh <klucz> $(basename "$file") \"<adres Session pooler>\" --yes
-i zdejmij blokadę: psql \"<adres>\" -c \"$UNLOCK\"" ;;
-    restored) say "⚠ Dane odtworzone, ale sprawdzenie po odtworzeniu nie przeszło – zobacz log. Blokada zapisu: $(q "$DB_URL" "select case when has_table_privilege('authenticated', 'public.user_data', 'insert') then 'zdjęta' else 'NADAL WŁĄCZONA: $UNLOCK' end" 2>/dev/null || echo '?')" ;;
+i zdejmij blokadę i przerwę techniczną: psql \"<adres>\" -c \"$UNLOCK\" -c \"update public.app_status set maintenance = false\"" ;;
+    restored) say "⚠ Dane odtworzone, ale sprawdzenie po odtworzeniu nie przeszło – zobacz log. Blokada zapisu: $(q "$DB_URL" "select case when has_table_privilege('authenticated', 'public.user_data', 'insert') then 'zdjęta' else 'NADAL WŁĄCZONA: $UNLOCK' end" 2>/dev/null || echo '?'). Przerwa techniczna w aplikacji nadal włączona – po sprawdzeniu: update public.app_status set maintenance = false" ;;
   esac
 }
 trap finish EXIT
@@ -67,7 +69,11 @@ echo "kopia: $(counts "$backup_fp")"
 
 # 2. Produkcja przed awarią
 schema0=$(q "$DB_URL" "$FP_SCHEMA")
-[[ $mode == awaria ]] && { q "$DB_URL" "$LOCK" >/dev/null; stage=locked; echo "✔ zapis z aplikacji zablokowany"; }
+[[ $(q "$DB_URL" "select count(*) from public.app_status where id = 1") == 1 ]] || { echo "✘ brak public.app_status (migracja …_app_status.sql) – aplikacja nie pokaże przerwy" >&2; exit 1; }
+if [[ $mode == awaria ]]; then
+  stage=locked; maint true; q "$DB_URL" "$LOCK" >/dev/null
+  say "🛠 przerwa techniczna włączona, zapis z aplikacji zablokowany ($(date -u +%H:%M:%S) UTC)"
+fi
 prod0=$(q "$DB_URL" "$FP_DATA")
 echo "produkcja: $(counts "$prod0")"
 [[ $prod0 == "$backup_fp" ]] || { echo "✘ produkcja różni się od kopii (zmiana po zrzucie? logowanie w trakcie?) – nic nie usuwam, uruchom ponownie" >&2; exit 1; }
@@ -79,6 +85,7 @@ if [[ $mode == proba ]]; then
   {
     echo "\\set ON_ERROR_STOP on"
     echo "begin; set local lock_timeout = '10s'; set local client_min_messages = warning;"
+    echo "update public.app_status set maintenance = true where id = 1;"
     echo "$DESTROY"
     echo "do \$\$ begin if exists (select from auth.users) or to_regclass('public.user_data') is not null then raise exception 'awaria nieudana'; end if; end \$\$;"
     for f in "${MIGRATIONS[@]}"; do echo "\\i $f"; done
@@ -105,7 +112,12 @@ t0=$(date +%s)
 stage=destroyed
 psql "$DB_URL" -Xq -1 -v ON_ERROR_STOP=1 -c "set local lock_timeout = '10s'" -c "$DESTROY"
 [[ $(q "$DB_URL" "select count(*) from auth.users")/$(q "$DB_URL" "select to_regclass('public.user_data') is null") == 0/t ]] || { echo "✘ awaria nieudana" >&2; exit 1; }
-say "💥 awaria: konta i tabela user_data usunięte"
+say "💥 awaria: konta i tabela user_data usunięte ($(date -u +%H:%M:%S) UTC)"
+if ((${PAUSE_MIN:-0} > 0)); then
+  say "⏸ ${PAUSE_MIN} min na obejrzenie aplikacji w przerwie technicznej (do $(date -u -d "+${PAUSE_MIN} min" +%H:%M:%S) UTC), potem odtworzenie"
+  sleep $((PAUSE_MIN * 60))
+fi
+tr=$(date +%s)
 
 # 4. Odtworzenie tak jak po awarii: migracje (z blokadą zapisu w tej samej transakcji), potem restore.sh
 PGOPTIONS='-c client_min_messages=warning' psql "$DB_URL" -Xq -1 -v ON_ERROR_STOP=1 $(printf -- '-f %s ' "${MIGRATIONS[@]}") -c "$LOCK"
@@ -144,5 +156,6 @@ if [[ ${API_URL:-} && ${API_KEY:-} ]]; then   # bez logowania (klucz publishable
   [[ ${body##*$'\n'} == 40[13] || ${body%$'\n'*} == '[]' ]] || { echo "✘ bez logowania API zwraca dane (HTTP ${body##*$'\n'})" >&2; exit 1; }
   echo "✔ API bez logowania: brak dostępu (HTTP ${body##*$'\n'})"
 fi
-say "✔ ćwiczenie awarii zaliczone: od usunięcia danych do odtworzenia $((t1 - t0)) s; dane, reguły i konto kontrolne jak przed awarią.
+maint false; echo "✔ przerwa techniczna wyłączona – aplikacje wyślą zmiany zrobione w trakcie"
+say "✔ ćwiczenie awarii zaliczone: od usunięcia danych do odtworzenia $((t1 - t0)) s (samo odtworzenie $((t1 - tr)) s); dane, reguły i konto kontrolne jak przed awarią.
 Zaloguj się ponownie w aplikacji (sesje nie są w kopii) i sprawdź plany i historię."
