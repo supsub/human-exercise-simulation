@@ -261,6 +261,7 @@ document.addEventListener('pointerdown', (e) => {                         // kli
 });
 const back = () => location.origin + location.pathname;
 ui.google.onclick = async () => {
+  await checkStatus(); if (paused) return;   // karta otwarta przed przerwą: nie logujemy w trakcie przerwy
   const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: back() } });
   if (error) ui.msg.textContent = `${t('Nie udało się:')} ${error.message}`;
 };
@@ -314,7 +315,8 @@ function listen() {
 }
 
 // Przerwa techniczna (np. ćwiczenie awarii bazy, tools/backup/drill.sh): flaga w tabeli app_status, czytelna dla wszystkich.
-// W przerwie baner na górze, a zmiany nie idą na konto – czekają w telefonie i wysyłają się po przerwie.
+// W przerwie ekran „Przerwa techniczna” zasłania całą stronę (nic się nie klika ani nie loguje – logowanie w przerwie
+// po usunięciu kont założyłoby nowe, puste konto), a wymiana z kontem stoi; po przerwie ekran znika sam i wracamy do konta.
 // Sprawdzamy przy starcie, powrocie do karty, błędzie wymiany z kontem, na żywo (Realtime) i co 20 s w trakcie przerwy.
 let paused = false, pauseTimer = null;
 async function checkStatus() {

@@ -1061,24 +1061,28 @@ const tests = {
     check(!srv.posts.some((d) => !d.plans?.length), 'na konto wysłano pusty stan – plany zostałyby skasowane');
     check(srv.row.data.plans.length === 1, 'plany na koncie zmienione przy wylogowaniu');
   },
-  async 'przerwa techniczna: baner, zmiany czekają w telefonie, po przerwie trafiają na konto'() {
+  async 'przerwa techniczna: ekran na całą stronę, nic nie idzie na konto, po przerwie ekran znika i zmiany trafiają na konto'() {
     const srv = fakeServer(); srv.maintenance = true;
     await open(() => {
       localStorage.setItem(AUTH, fakeSession(3600));
       localStorage.setItem('hes.sync.local', JSON.stringify({ uid: '00000000-0000-0000-0000-000000000001', at: 't1', sent: canon(ACCOUNT) }));
       localStorage.setItem('hes.data.v2', JSON.stringify({ ...ACCOUNT, currentId: 'p1' }));
     }, srv.mock);
-    await waitFor(() => visible('#maintenance'), 'baner przerwy technicznej');
+    await waitFor(() => visible('#maintenance'), 'ekran przerwy technicznej');
+    for (const sel of ['#auth-open', '#settings-open']) {   // ekran zasłania wszystko – także logowanie
+      const r = $(sel).getBoundingClientRect(), hit = doc().elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      check($('#maintenance').contains(hit), `w przerwie da się kliknąć ${sel}`);
+    }
     await waitFor(() => $('#auth-open').dataset.state === 'pause' && !visible('#app-loading'), 'stan konta „przerwa” i koniec wczytywania');
     check(/Przerwa techniczna/.test($('#auth-status').textContent), 'w okienku konta brak informacji o przerwie');
-    $('#sex-switch [data-sex="f"]').click();   // zmiana w trakcie przerwy
+    $('#sex-switch [data-sex="f"]').click();   // zmiana zrobiona tuż przed przerwą / w innej karcie – czeka do końca przerwy
     await sleep(2500);
     check(!srv.posts.length, 'zmiana wysłana na konto w trakcie przerwy technicznej');
     check($('#auth-open').dataset.state === 'pause', 'w trakcie przerwy stan konta inny niż „przerwa”');
     srv.maintenance = false;   // koniec przerwy – aplikacja sprawdza status przy powrocie do karty
     doc().dispatchEvent(new (win().Event)('visibilitychange'));
     await waitFor(() => srv.row.data.settings?.sex === 'f', 'zmiana z przerwy wysłana na konto po przerwie');
-    await waitFor(() => !visible('#maintenance') && $('#auth-open').dataset.state === 'ok', 'baner znika, stan „zapisane”');
+    await waitFor(() => !visible('#maintenance') && $('#auth-open').dataset.state === 'ok', 'ekran przerwy znika, stan „zapisane”');
   },
   async 'logowanie: odczyt nie widzi wiersza (wyścig) – plany na koncie nie są nadpisywane'() {
     const srv = fakeServer(); srv.hideOnce = true;

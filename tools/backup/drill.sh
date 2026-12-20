@@ -70,6 +70,7 @@ echo "kopia: $(counts "$backup_fp")"
 # 2. Produkcja przed awarią
 schema0=$(q "$DB_URL" "$FP_SCHEMA")
 [[ $(q "$DB_URL" "select count(*) from public.app_status where id = 1") == 1 ]] || { echo "✘ brak public.app_status (migracja …_app_status.sql) – aplikacja nie pokaże przerwy" >&2; exit 1; }
+[[ $(q "$DB_URL" "select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and tgname = 'signup_guard'") == 1 ]] || { echo "✘ brak blokady zakładania kont w przerwie (migracja …_signup_guard.sql)" >&2; exit 1; }
 if [[ $mode == awaria ]]; then
   stage=locked; maint true; q "$DB_URL" "$LOCK" >/dev/null
   say "🛠 przerwa techniczna włączona, zapis z aplikacji zablokowany ($(date -u +%H:%M:%S) UTC)"
