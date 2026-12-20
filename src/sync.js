@@ -336,11 +336,23 @@ function setPaused(on) {
 }
 checkStatus();
 
+// Sesja nieważna już przy starcie (wygasła albo serwer jej nie zna – np. po odtworzeniu kopii bazy), a to urządzenie
+// synchronizowało konto: plany konta nie mogą zostać w trybie gościa. Czyścimy je jak przy wylogowaniu (są na koncie);
+// niewysłane zmiany zostają w kopii hes.backup. Potem prośba o ponowne zalogowanie.
+let firstAuth = true;
+function sessionExpired() {
+  const m = meta(), local = JSON.parse(payload());
+  if (m.sent !== canon(local) && local.plans.length) localStorage.setItem('hes.backup', JSON.stringify({ at: new Date().toISOString(), data: local }));
+  setTimeout(() => askLogin(t('Sesja wygasła – zaloguj się ponownie, żeby zobaczyć plany z konta.')), 0);
+}
 sb.auth.onAuthStateChange((event, session) => {
   const was = user?.id;
   user = session?.user ?? null;
+  const expired = firstAuth && !user && !!meta().uid && !/[?&]code=/.test(location.search);
+  firstAuth = false;
   renderUser();
-  if (!user && was) { localStorage.removeItem(META); planner.setData({ plans: [], workouts: [] }); }   // wylogowano (także na innej karcie)
+  if (expired) sessionExpired();
+  if (!user && (was || expired)) { localStorage.removeItem(META); planner.setData({ plans: [], workouts: [] }); }   // wylogowano (także na innej karcie)
   if (!user) { planner.setGuest(true); ready(); }
   else planner.setGuest(false);
   if (user?.id !== was) setTimeout(listen, 0);
