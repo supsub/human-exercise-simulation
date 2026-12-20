@@ -66,3 +66,34 @@ odtworzenia – to tylko znacznik synchronizacji między urządzeniami.
 Odzyskanie danych jednej osoby (np. przypadkowo usunięty plan) bez ruszania reszty: odszyfruj kopię
 (`age -d -i hes-backup-key.txt plik.tar.age | tar -xf -`), wczytaj `data.dump` do lokalnego Postgresa i skopiuj
 jej wiersz `user_data`.
+
+## Ćwiczenie awarii na produkcji
+
+Workflow [`.github/workflows/disaster-drill.yml`](../../.github/workflows/disaster-drill.yml) („Ćwiczenie awarii produkcji”,
+tylko ręcznie) sprawdza, że kopia naprawdę stawia produkcję z powrotem – nie w pustym Postgresie w CI, tylko na prawdziwym
+Supabase, z jego uprawnieniami, rolami, wyzwalaczami i realtime. Robi świeżą kopię (`backup.yml`), pobiera ją z repo
+z kopiami i uruchamia [`drill.sh`](drill.sh):
+
+1. Kopia trafia do pustego Postgresa (`verify.sh`) i musi mieć **ten sam odcisk danych co produkcja** (liczba wierszy
+   i suma kontrolna całej treści kont, logowań i planów; bez `updated_at`). Inny odcisk (np. zmiana po zrzucie) = nic
+   nie jest usuwane.
+2. **proba** – usunięcie kont i tabeli `user_data`, migracje, wczytanie kopii i porównanie danych i reguł w jednej
+   transakcji zakończonej `ROLLBACK`. Sprawdza, czy rola z `SUPABASE_DB_URL` ma potrzebne uprawnienia. Produkcja bez zmian.
+3. **awaria** (trzeba wpisać `USUŃ PRODUKCJĘ`) – naprawdę:
+   - blokada zapisu z aplikacji (`revoke insert, update, delete … from authenticated`) – otwarta aplikacja pokaże
+     „Brak połączenia” i wyśle zmiany później, zamiast zapisać swoje dane do pustej bazy;
+   - `drop table public.user_data; delete from auth.users;` (konta zabierają kaskadowo logowania i sesje);
+   - odtworzenie jak po awarii: migracje z `supabase/migrations`, potem `restore.sh … --yes`;
+   - sprawdzenie: odcisk danych przed = po, reguły RLS, uprawnienia, wyzwalacze i realtime jak przed awarią, każde
+     konto widzi tylko swój wiersz, konto kontrolne (`BACKUP_CHECK_EMAIL`) ma plan i historię, API z kluczem
+     publishable bez logowania nie zwraca danych; zdjęcie blokady i czas od awarii do odtworzenia w podsumowaniu.
+   - Potem zaloguj się w aplikacji od nowa (sesji nie ma w kopii) i sprawdź plany i historię.
+
+Jeśli coś pójdzie nie tak po usunięciu danych, podsumowanie przebiegu mówi, w jakim stanie jest produkcja, i podaje
+polecenia do ręcznego odtworzenia (sekcja „Odtworzenie” wyżej); kopia leży w repo z kopiami.
+
+**Ustawienie (jednorazowo):** Settings → Environments → **New environment** `cwiczenie-awarii` → *Required reviewers*:
+właściciel projektu. Bez tego job z dostępem do bazy nie czeka na zatwierdzenie (zostaje tylko wpisane potwierdzenie).
+Sekrety są te same co dla kopii. Najpierw zawsze tryb **proba**.
+
+Ćwiczenie nie obejmuje utraty całego projektu Supabase (nowy projekt, konfiguracja logowania Google, adres w `src/config.js`).

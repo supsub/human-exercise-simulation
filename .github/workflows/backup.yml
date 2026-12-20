@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: '23 3 * * *'   # codziennie 3:23 UTC
   workflow_dispatch:
+  workflow_call:   # świeża kopia przed ćwiczeniem awarii (disaster-drill.yml)
+    outputs:
+      plik:
+        description: ścieżka zapisanej kopii w repo z kopiami (RRRR/MM/backup-….tar.age)
+        value: ${{ jobs.backup.outputs.plik }}
 concurrency:
   group: backup
   cancel-in-progress: false
@@ -20,6 +25,8 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      plik: ${{ steps.zapis.outputs.plik }}
     services:
       verify:   # pusty Postgres na próby odtworzenia kopii
         image: postgres:17
@@ -70,6 +77,7 @@ jobs:
           token: ${{ secrets.BACKUP_REPO_TOKEN }}
           path: store
       - name: Zapis w repo z kopiami
+        id: zapis
         run: |
           f=$(ls "$RUNNER_TEMP"/out/*.tar.age); rel=$(date -u +%Y/%m)/$(basename "$f"); mkdir -p "store/${rel%/*}"; cp "$f" "store/$rel"
           cd store
@@ -78,6 +86,7 @@ jobs:
           for i in 1 2 3; do git push -q && break; sleep $((i * 10)); git pull -q --rebase; done
           # w repo musi leżeć bajt w bajt ten plik, który przeszedł próbę odtworzenia
           git fetch -q origin; [ "$(git show "origin/HEAD:$rel" | sha256sum)" = "$(sha256sum < "$f")" ] || { echo "::error::Plik w repo z kopiami różni się od sprawdzonego"; exit 1; }
+          echo "plik=$rel" >> "$GITHUB_OUTPUT"
           echo "✔ $BACKUP_REPO: $rel – zapisana i sprawdzona (odszyfrowanie + odtworzenie)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Sprzątanie klucza
         if: always()
