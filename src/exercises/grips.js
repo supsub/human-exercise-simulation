@@ -51,6 +51,7 @@ export const GRIPS = {
   calf_raise: { expect: 'środek/przód', pron: 90 },
   seated_calf: { expect: 'stopy/*', pron: 180 },                // dłonie oparte płasko na udach
   tib_raise: { expect: 'środek/przód', pron: 90 },
+  sl_tib: { expect: 'środek/przód', pron: 90 },
   hip_thrust: { expect: '*' },
   band_walk: { expect: '*' },
   plank: { expect: 'środek/tył', pron: 90, grip: 1 },            // przedramiona na podłodze, pięści małym palcem w dół

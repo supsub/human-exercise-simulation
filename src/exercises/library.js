@@ -428,6 +428,13 @@ const tib_raise = animated({
   steps: ['Plecy przy ścianie, stopy płasko', 'Unoszenie palców stóp', 'Szczytowe napięcie', 'Opuszczanie'],
   pose: keyframes({ anchor: { pt: 'heelL', at: { y: 0, z: 0.3 } }, rx: -14, thigh: -14, shin: -14 }, { foot: 0 }, { foot: -30 }),
 });
+// To samo na jednej nodze: pośladki i plecy leżą na ścianie, druga noga ugięta i uniesiona w przód.
+// Obrót stopy na pięcie cofa kostkę o ok. 4 cm, dlatego noga podporowa w górze jest bardziej pionowa – biodra zostają przy ścianie.
+const sl_tib = animated({
+  id: 'sl_tib', type: 'lift', scenery: [{ box: [0, 1.1, -0.095], size: [1.2, 2.2, 0.1], color: 'wall', rest: ['chest'] }],
+  steps: ['Plecy przy ścianie, druga noga w górze', 'Unoszenie palców stopy', 'Szczytowe napięcie', 'Opuszczanie'],
+  pose: keyframes({ anchor: { pt: 'heelL', at: { y: 0, z: 0.3 } }, rx: -3, thigh: [-16, -52], shin: [-16, 10] }, { foot: [0, 0] }, { thigh: [-13.2, -52], shin: [-13.2, 10], foot: [-30, 0] }),
+});
 
 // ---------- Pośladki ----------
 function hipThrustPose(d, prm = {}) {
@@ -689,7 +696,7 @@ export const LIBRARY = [
   pullup, lat_pulldown, lat_pulldown_wide, row, db_row, cable_row, incline_row, face_pull, shrug, back_ext,
   ohp, db_ohp, lateral_raise, reverse_fly,
   hammer, triceps_oh, pushdown, wrist_curl, reverse_curl,
-  front_squat, goblet_squat, deadlift, rdl, db_rdl, lunge, leg_press, leg_ext, leg_curl, adductor, abductor, calf_raise, seated_calf, tib_raise,
+  front_squat, goblet_squat, deadlift, rdl, db_rdl, lunge, leg_press, leg_ext, leg_curl, adductor, abductor, calf_raise, seated_calf, tib_raise, sl_tib,
   hip_thrust, band_walk,
   plank, side_plank, crunch, leg_raise, farmer,
   back_squat, bb_curl, chinup, skull_crusher, cg_bench, bulgarian, inverted_row,
