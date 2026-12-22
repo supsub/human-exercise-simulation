@@ -125,6 +125,8 @@ export const CATALOG = [
     muscles: { soleus: 1, gastroc_med: 0.25, gastroc_lat: 0.25 } },
   { id: 'tib_raise', name: 'Unoszenie palców stóp (tibialis raise)', category: 'Nogi', equipment: 'masa ciała',
     muscles: { tibialis_ant: 1 } },
+  { id: 'sl_tib', name: 'Unoszenie palców stopy na jednej nodze', category: 'Nogi', equipment: 'masa ciała',
+    muscles: { tibialis_ant: 1, glute_med: 0.25 }, tags: 'unoszenie palców stóp jednonóż piszczelowy single leg tibialis raise' },
 
   // --- Pośladki ---
   { id: 'hip_thrust', name: 'Hip thrust (wypychanie bioder)', category: 'Pośladki', equipment: 'sztanga',
@@ -197,6 +199,7 @@ const INFO = {
   calf_raise: ['Stojąc wspinasz się na palce i powoli opuszczasz pięty.', 'Pełny zakres: od rozciągnięcia do pełnego wspięcia.'],
   seated_calf: ['Siedząc z ciężarem na kolanach unosisz pięty.', 'Przy ugiętych kolanach pracuje głównie mięsień płaszczkowaty.'],
   tib_raise: ['Opierając plecy o ścianę unosisz palce stóp, stojąc na piętach.', 'Wzmacnia przód podudzia, pomaga kolanom i kostkom.'],
+  sl_tib: ['Opierając plecy o ścianę stoisz na jednej nodze i unosisz palce stopy, nie odrywając pięty od podłogi.', 'Im dalej stopa od ściany, tym trudniej. Zrób tyle samo powtórzeń na każdą nogę.'],
   hip_thrust: ['Oparty plecami o ławkę unosisz biodra z ciężarem do linii prostej.', 'Na górze mocno ściśnij pośladki, broda lekko w dół.'],
   band_walk: ['Z gumą nad kolanami idziesz w półprzysiadzie krokami w bok.', 'Kolana wypychaj na zewnątrz, nie pozwól im się schodzić.'],
   plank: ['Podpór na przedramionach, ciało proste od głowy do pięt – trzymasz pozycję.', 'Nie unoś bioder i nie pozwól im opadać.'],
@@ -236,7 +239,7 @@ export const fmtSets = (ex, it) => `${it.sets} × ${fmtAmount(ex, it.reps)}`;
 // bez przełącznika „+ Obciążenie” – tych ćwiczeń praktycznie się nie dociąża (guma, deska bokiem, unoszenie nóg w zwisie,
 // unoszenie palców stóp – to wymaga specjalnego przyrządu; pompki łopatkowe, wiosłowanie odwrotne, deska kopenhaska,
 // mostek biodrowy – ćwiczenia techniczne / z masą ciała, przy dociążeniu jest osobne ćwiczenie, np. hip thrust)
-const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise', 'scap_pushup', 'inverted_row', 'copenhagen', 'glute_bridge']);
+const NO_LOAD = new Set(['band_walk', 'side_plank', 'leg_raise', 'tib_raise', 'sl_tib', 'scap_pushup', 'inverted_row', 'copenhagen', 'glute_bridge']);
 export const loadOf = (ex) => ex?.load ?? (NO_LOAD.has(ex?.id) ? 'none' : ['masa ciała', 'guma', 'drążek', 'poręcze', 'ławka'].includes(ex?.equipment) ? 'body' : 'kg');
 // czego dotyczy wpisany ciężar: 'each' – każdy z dwóch hantli (wpisujemy wagę jednego), 'one' – jeden hantel,
 // 'side' – każda strona wyciągu, 'total' – łącznie (sztanga z talerzami, stos maszyny, dociążenie)

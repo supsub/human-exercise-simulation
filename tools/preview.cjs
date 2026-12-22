@@ -146,6 +146,17 @@ const SCENES = {
       await card(p, { kicker: 'Human Exercise Simulation', title: 'Dziękujemy!', sub: 'supsub.github.io/human-exercise-simulation', ms: 4000 });
     },
   },
+  // 0.39.0 – unoszenie palców stopy na jednej nodze: poprawny ruch, potem błąd „uginanie kolana”
+  'single-leg-tib': {
+    frames: true, poster: 1.4,
+    data: today([{ exId: 'sl_tib', sets: [{ reps: 12 }, { reps: 12 }, { reps: 12 }] }]),
+    async run(p) {
+      await tap(p, '#plan-days [data-ex="sl_tib"] .item-row', 5600);
+      await tap(p, 'button[data-sec="tech"]', 900);
+      await tap(p, '.mistake-btn.bad[data-id="knee"]', 4200);
+      await tap(p, '.mistake-btn.good', 1800);
+    },
+  },
   // 0.36.0 – minutnik serii na czas
   timer: {
     data: today([{ exId: 'plank', sets: [{ reps: 30, done: true }, { reps: 5 }, { reps: 30 }] }, { exId: 'bench', sets: [{ reps: 8, kg: 60 }] }]),

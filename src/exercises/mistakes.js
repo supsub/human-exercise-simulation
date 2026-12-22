@@ -381,6 +381,15 @@ export const MISTAKES = {
       what: 'Przy unoszeniu palców ciało odchyla się od ściany.', why: 'Ruch przejmuje przesuwanie ciężaru ciała, a nie mięśnie podudzia.',
       fix: 'Plecy i pośladki przy ścianie przez cały ruch.', shift: { tibialis_ant: -0.25 }, stress: [] },
   ],
+  sl_tib: [
+    ROM('Palce unoszą się tylko odrobinę.', 'Mięsień piszczelowy przedni nie pracuje w pełnym zakresie.', 'Unoś palce jak najwyżej; gdy brakuje siły, przysuń stopę bliżej ściany albo wróć do wersji na obu nogach.', { tibialis_ant: -0.35 }),
+    { id: 'knee', name: 'Uginanie kolana nogi podporowej', B: { thigh: [-38, -52], shin: [9, 10] },
+      what: 'Przy unoszeniu palców kolano się ugina, a biodra zsuwają się po ścianie.', why: 'Część pracy przejmuje udo, a przód podudzia pracuje słabiej.',
+      fix: 'Kolano proste i nieruchome, ruch tylko w stawie skokowym.', shift: { tibialis_ant: -0.25, vastus_lateralis: 0.35, rectus_femoris: 0.25 }, stress: [] },
+    { id: 'off', name: 'Odrywanie pleców od ściany', B: { rx: 4, thigh: [-6, -46], shin: [-6, 16] },
+      what: 'Przy unoszeniu palców ciało odchyla się od ściany.', why: 'Ruch przejmuje przesuwanie ciężaru ciała, a nie mięśnie podudzia.',
+      fix: 'Plecy i pośladki przy ścianie przez cały ruch.', shift: { tibialis_ant: -0.25 }, stress: [] },
+  ],
 
   // ---------- Pośladki ----------
   hip_thrust: [
