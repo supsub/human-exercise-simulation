@@ -431,7 +431,7 @@ const tib_raise = animated({
 // To samo na jednej nodze: pośladki i plecy leżą na ścianie, druga noga ugięta i uniesiona w przód.
 // Obrót stopy na pięcie cofa kostkę o ok. 4 cm, dlatego noga podporowa w górze jest bardziej pionowa – biodra zostają przy ścianie.
 const sl_tib = animated({
-  id: 'sl_tib', type: 'lift', scenery: [{ box: [0, 1.1, -0.095], size: [1.2, 2.2, 0.1], color: 'wall', rest: ['chest'] }],
+  id: 'sl_tib', type: 'lift', idleLeg: 'R', scenery: [{ box: [0, 1.1, -0.095], size: [1.2, 2.2, 0.1], color: 'wall', rest: ['chest'] }],
   steps: ['Plecy przy ścianie, druga noga w górze', 'Unoszenie palców stopy', 'Szczytowe napięcie', 'Opuszczanie'],
   pose: keyframes({ anchor: { pt: 'heelL', at: { y: 0, z: 0.3 } }, rx: -3, thigh: [-16, -52], shin: [-16, 10] }, { foot: [0, 0] }, { thigh: [-13.2, -52], shin: [-13.2, 10], foot: [-30, 0] }),
 });
@@ -664,7 +664,7 @@ const copenhagen = animated({
 });
 // Wspięcia jednonóż: stopa na podłodze, druga noga zgięta w tył, hantel w ręce po stronie ćwiczącej nogi
 const sl_calf = animated({
-  id: 'sl_calf', type: 'lift',
+  id: 'sl_calf', type: 'lift', idleLeg: 'R',
   steps: ['Stopa płasko, druga noga w górze', 'Wspięcie na palce', 'Szczytowe napięcie', 'Opuszczanie pięty'],
   pose: keyframes({ anchor: { pt: 'toeL', at: { y: 0, z: DIMS.footFront } }, thigh: [0, -12], shin: [0, 70], abd: 9, pron: 90, props: { dumbbells: 'L' } },
     { foot: [0, 75] }, { foot: [38, 75] }),

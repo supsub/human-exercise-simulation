@@ -121,6 +121,7 @@ export function fingerprint(mods, only = null) {
         }
       }
     }
+    if (ex.idleLeg) act.str('idleLeg ' + ex.idleLeg);   // noga uniesiona bez podświetlenia mięśni
     const scn = parts['sprzęt w scenie, kamera'] = new Hash();
     scn.str(JSON.stringify([ex.scenery ?? [], ex.camera ?? null, ex.cameraPosition ?? null, ex.cameraTarget ?? null]));
     (out[ex.id] ??= {})[vid] = Object.fromEntries(Object.entries(parts).sort(([a], [b]) => a.localeCompare(b)).map(([k, h]) => [k, h.hex()]));

@@ -249,17 +249,18 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   marker('backBarR', torso, [-0.2, 0.43, -0.135]);
   marker('headTop', neck, [0, 0.29, 0.01]);
 
-  // Mięśnie – jeden materiał na mięsień (lewa i prawa strona świecą razem)
+  // Mięśnie – osobny materiał na mięsień i stronę (materials – lewa, materialsR – prawa): zwykle świecą tak samo,
+  // ale w ćwiczeniach na jednej nodze noga uniesiona nie pracuje (idleLeg w definicji ćwiczenia)
   let muscleMeshes = [], variants = null, currentSex = 'm';
   const materials = {};
   for (const m of MUSCLES) materials[m.id] = new THREE.MeshStandardMaterial({ color: 0x4a5a78, roughness: 0.5, metalness: 0.0, emissive: 0x000000 });
+  const materialsR = Object.fromEntries(MUSCLES.map((m) => [m.id, materials[m.id].clone()]));
   if (organic) {
-    const o = buildOrganic({ root, ribcage, belly, RIB_PIVOT, BELLY_PIVOT, neck, sides, skinMat: organicSkin, jointMat: organicSkin, faceMat, materials, MUSCLES, shadowed });
+    const o = buildOrganic({ root, ribcage, belly, RIB_PIVOT, BELLY_PIVOT, neck, sides, skinMat: organicSkin, jointMat: organicSkin, faceMat, materials, materialsR, MUSCLES, shadowed });
     fingers = o.fingers; nose = o.nose; faceParts = o.faceParts; mouth = o.mouth;
     variants = o.variants;
   }
   for (const m of organic ? [] : MUSCLES) {
-    const mat = materials[m.id];
     if (m.deep) continue;
     const parts = m.parts ?? [{ pos: m.pos, r: m.r, rot: m.rot }];
     const sides = m.mirror ? [1, -1] : [1];
@@ -271,9 +272,10 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
           if (p.pos[1] >= 0.2) { bone = ribcage; offsetY = RIB_PIVOT; } else { bone = belly; offsetY = BELLY_PIVOT; }
         } else if (m.bone === 'pelvis') bone = bones.pelvis;
         else bone = bones[sx > 0 ? 'L' : 'R'][m.bone];
-        const mesh = ellipsoid(p.r, mat, [sx * p.pos[0], p.pos[1] - offsetY, p.pos[2]], muscleGeometry(m.shape));
+        const mesh = ellipsoid(p.r, (sx > 0 ? materials : materialsR)[m.id], [sx * p.pos[0], p.pos[1] - offsetY, p.pos[2]], muscleGeometry(m.shape));
         if (p.rot) mesh.rotation.set(p.rot[0], sx * p.rot[1], sx * p.rot[2]);
         mesh.userData.muscleId = m.id;
+        mesh.userData.side = sx > 0 ? 'L' : 'R';
         bone.add(mesh);
         muscleMeshes.push(mesh);
       }
@@ -826,6 +828,6 @@ export function createBody({ look = (typeof location !== 'undefined' && new URLS
   }
   setSex(sex);
 
-  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, bodyPlates, materials,
+  return { root, joints, points, colliders, dumbbells: props.dumbbells, gobletShape, plateShape, padShape, bodyPlates, materials, materialsR,
     get muscleMeshes() { return muscleMeshes; }, get sex() { return currentSex; }, setSex, nose, faceParts, setPose, setBreath, setMouth, setMouthOnFace, mouthWorld, resolvePose };
 }

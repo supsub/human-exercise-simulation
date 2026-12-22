@@ -66,10 +66,11 @@ export function createFigure(canvasEl) {
     for (const b of bodies) {
       for (const m of MUSCLES) {
         const a = values[m.id] ?? 0;
-        const mat = b.materials[m.id];
-        activationColor(a, mat.color);
-        mat.emissive.copy(mat.color).multiplyScalar(a * 0.35);
-        if (highlight === m.id) mat.emissive.setRGB(0.55, 0.55, 0.6);
+        for (const mat of [b.materials[m.id], b.materialsR[m.id]]) {   // figura zbiorcza: obie strony (ćwiczysz obie nogi po kolei)
+          activationColor(a, mat.color);
+          mat.emissive.copy(mat.color).multiplyScalar(a * 0.35);
+          if (highlight === m.id) mat.emissive.setRGB(0.55, 0.55, 0.6);
+        }
       }
     }
   }

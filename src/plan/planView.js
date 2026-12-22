@@ -1,6 +1,6 @@
 import { paintMuscles, flyCamera, jumpCamera, controls, body, pickMuscle, showTooltip, cssColor, volumeColor, cssVolumeColor,
   updateBreathPuffs, updateStressMarkers, onMuscleTap, setScenery, WEEK_THRESHOLDS, DAY_THRESHOLDS } from '../scene.js';
-import { MUSCLES, MUSCLE_BY_ID } from '../muscles.js';
+import { MUSCLES, MUSCLE_BY_ID, LEG_MUSCLES } from '../muscles.js';
 import { roleOf } from '../exercises/common.js';
 import { EXERCISE_BY_ID, WEIGHTED } from '../exercises/index.js';
 import { createPlayer } from '../player.js';
@@ -1100,7 +1100,8 @@ export function frame(dt, time) {
   if (hit && selected && !listHover) {
     const lvl = selected.anim ? player.peakMap()[hit.id] : (selected.ex.muscles[hit.id] ?? 0) * 0.6;
     const r = roleOf(lvl);
-    showTooltip(hit, `${T('W tym ćwiczeniu')} ${r ? r.one : T('prawie nie pracuje')}`);
+    const idle = r && selected.anim?.idleLeg && hit.side === selected.anim.idleLeg && LEG_MUSCLES.has(hit.id);   // noga uniesiona
+    showTooltip(hit, `${T('W tym ćwiczeniu')} ${idle ? T('pracuje w nodze, na której stoisz – uniesiona odpoczywa') : r ? r.one : T('prawie nie pracuje')}`);
   } else if (hit && listHover) {
     const r = roleOf((listHover.muscles[hit.id] ?? 0) * 0.6);
     showTooltip(hit, `${esc(listHover.name)}: ${r ? r.one : T('prawie nie pracuje')}`);
@@ -1109,7 +1110,8 @@ export function frame(dt, time) {
     const dayTxt = focusId ? `<br>${esc(workout(focusId).name)}: ${analysis.perWorkout[focusId][hit.id].toFixed(1)} ${T('serii')}` : '';
     showTooltip(hit, `${T('Tydzień:')} <b>${w.toFixed(1)}</b> ${T('efektywnych serii')} – ${volumeStatus(w).label}${dayTxt}`);
   } else showTooltip(null);
-  paintMuscles(display, hovered, colorFn, glowFn, hovered != null && !hit, mode === 'anim' || mode === 'preview');   // wskazanie z panelu / analizy – reszta przygaszona; ćwiczenie – też mięśnie głębokie
+  paintMuscles(display, hovered, colorFn, glowFn, hovered != null && !hit, mode === 'anim' || mode === 'preview',
+    mode === 'anim' ? selected.anim.idleLeg : null);   // wskazanie z panelu / analizy – reszta przygaszona; ćwiczenie – też mięśnie głębokie
   highlightPlan(typeof hovered === 'string' ? hovered : null);
 
   // Figura w panelu szczegółów i pasek odtwarzania

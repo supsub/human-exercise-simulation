@@ -119,4 +119,6 @@ export const MUSCLES = [
 
 // wersja językowa: nazwy (grupa zostaje po polsku – służy jako klucz; tłumaczona przy wyświetlaniu)
 for (const m of MUSCLES) tr(m, 'name');
+// mięśnie nóg i pośladków – w ćwiczeniach na jednej nodze (idleLeg) noga uniesiona odpoczywa, więc ich strona nie świeci
+export const LEG_MUSCLES = new Set(MUSCLES.filter((m) => ['pelvis', 'thigh', 'shin'].includes(m.bone)).map((m) => m.id));
 export const MUSCLE_BY_ID = Object.fromEntries(MUSCLES.map((m) => [m.id, m]));
