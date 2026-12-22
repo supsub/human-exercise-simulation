@@ -143,7 +143,7 @@ export const ORGANIC_MUSCLES = {
 // skórę tułowia i kończyn, płaty mięśni (te same materiały – świecą razem) i dodatki (kobieta: piersi, włosy);
 // widoczny jest jeden wariant naraz (body.setSex).
 export function buildOrganic(ctx) {
-  const { root, ribcage, belly, RIB_PIVOT, BELLY_PIVOT, neck, sides, skinMat, jointMat, faceMat, materials, MUSCLES, shadowed } = ctx;
+  const { root, ribcage, belly, RIB_PIVOT, BELLY_PIVOT, neck, sides, skinMat, jointMat, faceMat, materials, materialsR, MUSCLES, shadowed } = ctx;
   const mesh = (geo, mat) => shadowed(new THREE.Mesh(geo, mat));
   const ell = (r, pos, mat = jointMat) => { const m = mesh(new THREE.SphereGeometry(1, 20, 14), mat); m.scale.set(...r); m.position.set(...pos); return m; };
 
@@ -266,8 +266,9 @@ export function buildOrganic(ctx) {
             if (yc >= 0.2) { parent = ribcage; geo.translate(0, -RIB_PIVOT, 0); } else { parent = belly; geo.translate(0, -BELLY_PIVOT, 0); }
           } else if (p.seg === 'pelvis') parent = root;
           else parent = { upperArm: sides[S].sh, forearm: sides[S].el, thigh: sides[S].hip, shin: sides[S].kn }[p.seg];
-          const me = add(parent, mesh(geo, materials[m.id]));
+          const me = add(parent, mesh(geo, (S === 'L' ? materials : materialsR)[m.id]));
           me.userData.muscleId = m.id;
+          me.userData.side = S;
           muscleMeshes.push(me);
         }
       }

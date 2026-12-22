@@ -816,6 +816,21 @@ const tests = {
     $('#plan-days [data-ex="curl"] .item-row').click();
     await waitFor(() => !sc.deepVisible('iliopsoas') && !sc.deepVisible('vastus_intermedius'), 'uginanie ramion: mięśnie głębokie (nie pracują) niewidoczne', 4000);
   },
+  async 'ćwiczenie na jednej nodze: mięśnie świecą tylko w nodze stojącej, w zwykłym ćwiczeniu w obu'() {
+    await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({ plans: [{ id: 'g1', name: 'Plan testowy', sessions: 3, variants: ['gw'], days: null }],
+      workouts: [{ id: 'gw', name: 'Trening A', items: ['sl_tib', 'sl_calf', 'tib_raise'].map((exId) => ({ exId, sets: 3, reps: 10 })) }], currentId: 'g1' })));
+    await waitFor(() => !visible('#app-loading') && $('#plan-days [data-ex="sl_tib"] .item-row'), 'plan');
+    const sc = await win().eval(`import('${new URL('src/scene.js', doc().baseURI)}')`);
+    const hex = (mats, id) => mats[id].color.getHexString();
+    const L = (id) => hex(sc.body.materials, id), R = (id) => hex(sc.body.materialsR, id);
+    const rest = () => sc.activationColor(0.02).getHexString();
+    for (const [ex, id] of [['sl_tib', 'tibialis_ant'], ['sl_calf', 'gastroc_med']]) {
+      $(`#plan-days [data-ex="${ex}"] .item-row`).click();
+      await waitFor(() => L(id) !== rest() && R(id) === rest(), `${ex}: świeci tylko noga stojąca`, 4000);
+    }
+    $('#plan-days [data-ex="tib_raise"] .item-row').click();
+    await waitFor(() => L('tibialis_ant') !== rest() && R('tibialis_ant') === L('tibialis_ant'), 'na obu nogach świecą obie', 4000);
+  },
   async 'kalendarz niezależny od planu: zmiana planu od dnia, wcześniejsze dni i wykonane treningi zostają'() {
     const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
     await open(() => localStorage.setItem('hes.data.v2', JSON.stringify({

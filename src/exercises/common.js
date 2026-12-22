@@ -64,6 +64,7 @@ export function sampleExercise(ex, t, romCut = 0) {
 // Współczynnik fazy przechodzi płynnie od izometrii do ecc/con proporcjonalnie do prędkości,
 // więc krzywe aktywacji nie mają skoków na granicach faz.
 // overrides: parametry mięśni zmienione przez błąd techniki.
+export const IDLE = 0.02;   // mięsień w spoczynku
 export function computeActivations(ex, state, overrides = null) {
   const iso = PHASE_KIND.iso.factor;
   const kindF = PHASE_KIND[state.phase.kind].factor;
@@ -73,7 +74,7 @@ export function computeActivations(ex, state, overrides = null) {
   const out = {};
   for (const m of MUSCLES) {
     const p = (overrides && overrides[m.id]) || ex.muscles[m.id];
-    if (!p) { out[m.id] = 0.02; continue; }
+    if (!p) { out[m.id] = IDLE; continue; }
     const w = p.w ?? 0.5;
     out[m.id] = clamp(p.rest + (p.peak - p.rest) * ((1 - w) + w * load) * f, 0, 1);
   }

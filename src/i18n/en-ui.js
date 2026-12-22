@@ -353,6 +353,7 @@ export default {
   "Np. „FBW A”, „Push”, „Nogi”.": "E.g. “FBW A”, “Push”, “Legs”.",
   "W tym ćwiczeniu": "In this exercise it",
   "prawie nie pracuje": "barely works",
+  "pracuje w nodze, na której stoisz – uniesiona odpoczywa": "works in the leg you stand on – the raised one rests",
   "Tydzień:": "Week:",
   "efektywnych serii": "effective sets",
   "praca mięśni teraz:": "muscle work now:",

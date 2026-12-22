@@ -3,7 +3,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createBody } from './body.js';
 import { onSex } from './sex.js';
 import { applyFace } from './face.js';
-import { MUSCLES, MUSCLE_BY_ID } from './muscles.js';
+import { MUSCLES, MUSCLE_BY_ID, LEG_MUSCLES } from './muscles.js';
+import { IDLE } from './exercises/common.js';
 import { smoothstep } from './kinematics.js';
 import { guardContext } from './glGuard.js';
 import { t } from './i18n.js';
@@ -187,18 +188,21 @@ export const deepColor = (id) => deepMat[id].color.getHexString();
 
 // highlight: id mięśnia albo zbiór id (cała partia, np. „Plecy” wskazane w analizie planu)
 // dim: reszta przygaszona (domyślnie przy partii; przy wskazaniu z panelu / analizy – także przy jednym mięśniu)
+// idleLeg: 'L' | 'R' – noga uniesiona w ćwiczeniu na jednej nodze: jej mięśnie zostają w kolorze spoczynku
 // deepActive: w trakcie ćwiczenia pracujące mięśnie głębokie widoczne „przez skórę” w kolorze pracy
-export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a, dim = null, deepActive = false) {
+export function paintMuscles(values, highlight = null, colorFn = activationColor, glowFn = (a) => a, dim = null, deepActive = false, idleLeg = null) {
   const hl = highlight instanceof Set ? highlight : highlight ? new Set([highlight]) : null;
   deepViz.set(hl, values, colorFn, deepActive);
   deepViz.update();
   for (const m of MUSCLES) {
-    const a = values[m.id] ?? 0;
-    const mat = body.materials[m.id];
-    colorFn(a, mat.color);
-    mat.emissive.copy(mat.color).multiplyScalar(Math.min(1, glowFn(a)) * 0.45);
-    if (hl?.has(m.id)) mat.emissive.setRGB(0.5, 0.5, 0.55);
-    else if (hl && (dim ?? hl.size > 1)) mat.color.multiplyScalar(0.55);   // reszta przygaszona, żeby było widać, które to mięśnie
+    for (const [S, mats] of [['L', body.materials], ['R', body.materialsR]]) {
+      const a = S === idleLeg && LEG_MUSCLES.has(m.id) ? IDLE : values[m.id] ?? 0;
+      const mat = mats[m.id];
+      colorFn(a, mat.color);
+      mat.emissive.copy(mat.color).multiplyScalar(Math.min(1, glowFn(a)) * 0.45);
+      if (hl?.has(m.id)) mat.emissive.setRGB(0.5, 0.5, 0.55);
+      else if (hl && (dim ?? hl.size > 1)) mat.color.multiplyScalar(0.55);   // reszta przygaszona, żeby było widać, które to mięśnie
+    }
   }
 }
 
@@ -370,7 +374,7 @@ const RING = [[0, 0], ...Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math
 export function pickMuscleAt(clientX, clientY, canvasEl, cam, meshes) {
   const r = canvasEl.getBoundingClientRect();
   if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) return null;
-  let best = null, bestScore = Infinity;
+  let best = null, side = null, bestScore = Infinity;
   RING.forEach(([dx, dy], ri) => {
     _ndc.set(((clientX + dx - r.left) / r.width) * 2 - 1, -((clientY + dy - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(_ndc, cam);
@@ -383,10 +387,10 @@ export function pickMuscleAt(clientX, clientY, canvasEl, cam, meshes) {
       _ray.copy(raycaster.ray).applyMatrix4(_inv);
       // 0 = promień przez środek bryły, 1 = po jej brzegu; promienie z pierścienia mają karę
       const score = Math.sqrt(_ray.distanceSqToPoint(_origin.set(0, 0, 0))) + (ri ? 0.6 : 0);
-      if (score < bestScore) { bestScore = score; best = h.object.userData.muscleId; }
+      if (score < bestScore) { bestScore = score; best = h.object.userData.muscleId; side = h.object.userData.side; }
     }
   });
-  return best ? { id: best, x: clientX, y: clientY } : null;
+  return best ? { id: best, side, x: clientX, y: clientY } : null;
 }
 
 // Mysz: mięsień pod kursorem. Dotyk: stuknięty mięsień zostaje wskazany po zdjęciu palca (opis przypięty u góry
